@@ -161,7 +161,7 @@ function _susunPegawai_(a, b) {
 }
 function _isAdmin_(role) {
   const r = String(role || '').toLowerCase();
-  return r.indexOf('admin') > -1 || r.indexOf('ketua jurutera') > -1;
+  return r.indexOf('admin') > -1; // Hanya peranan Admin (Faiz); Ketua Jurutera bukan pentadbir sistem
 }
 function _newId_(prefix) {
   return prefix + Utilities.formatDate(new Date(), 'GMT+8', 'yyMMddHHmmss') + Math.floor(100 + Math.random() * 900);
@@ -981,7 +981,7 @@ function _userObj_(f, emel) {
     mestiTukar: String(f.katalaluan || '') === PW_LALAI_LAMA
   };
 }
-const _isAdminPeranan_ = r => /admin|ketua jurutera/i.test(String(r || ''));
+const _isAdminPeranan_ = r => /admin/i.test(String(r || ''));
 
 // Sesi ringkas: token rawak disimpan dalam Script Properties (luput selepas SESI_HARI).
 function _keluarkanToken_(emel) {
@@ -1060,6 +1060,68 @@ function janaKataLaluan(token, namaPegawai) {
     const temp = _tempPw_();
     _writeFields_(sh, f._row, { katalaluan: _simpanPw_(temp) });
     return { success: true, emel: emel, kataLaluan: temp, message: 'Kata laluan sementara dijana.' };
+  });
+}
+
+/* ================================================================== */
+/* PENTADBIR: URUS PEGAWAI                                             */
+/* ================================================================== */
+const PERANAN_LIST = ['Pegawai', 'Jurutera', 'Penolong Jurutera', 'Ketua Unit', 'Ketua Cawangan', 'Ketua Jurutera', 'Admin'];
+function _adminSesi_(token) {
+  const s = _sesi_(token);
+  if (!s) return { err: { success: false, message: 'Sesi tamat. Sila log masuk semula.' } };
+  if (!_isAdminPeranan_(s.f.peranan)) return { err: { success: false, message: 'Hanya pentadbir boleh membuka tab ini.' } };
+  return { s: s };
+}
+function _senaraiAdminPegawai_() {
+  const sh = _sheet_(SHEETS.PEGAWAI), idCol = _idCol_(sh);
+  return _table_(sh).rows.filter(p => _validNama_(p.nama || p.name)).map(p => {
+    if (!p.id) { p.id = _newId_('P') + p._row; sh.getRange(p._row, idCol).setValue(p.id); }
+    const m = _mapPegawai_(p), pw = String(p.katalaluan || '');
+    m.statusPw = !pw ? 'Tiada' : pw === PW_LALAI_LAMA ? 'Lalai' : /^h1\$/.test(pw) ? 'Selamat' : 'Lama';
+    return m;
+  }).sort(_susunPegawai_);
+}
+function getAdmin(token) {
+  const a = _adminSesi_(token); if (a.err) return a.err;
+  return { success: true, pegawai: _senaraiAdminPegawai_(), cawangan: CAWANGAN.map(c => c.nama), peranan: PERANAN_LIST, saya: a.s.f.nama };
+}
+function savePegawai(token, d) {
+  return _withLock_(() => {
+    const a = _adminSesi_(token); if (a.err) return a.err;
+    d = d || {};
+    const nama = String(d.nama || '').trim().replace(/\s+/g, ' '), emel = String(d.email || '').trim().toLowerCase();
+    if (!nama) return { success: false, message: 'Isi nama pegawai.' };
+    if (emel && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emel)) return { success: false, message: 'Format e-mel tidak sah.' };
+    const caw = _normCaw_(d.cawangan); if (!caw) return { success: false, message: 'Pilih cawangan.' };
+    const sh = _sheet_(SHEETS.PEGAWAI);
+    _ensureHeaders_(sh, ['ID', 'Nama', 'Jawatan', 'Cawangan', 'Pengkhususan', 'Gred', 'Tel', 'Email', 'Kata Laluan', 'Peranan']);
+    const rows = _table_(sh).rows;
+    const lain = rows.filter(p => String(p.id) !== String(d.id || ''));
+    if (lain.some(p => _validNama_(p.nama || p.name).toLowerCase() === nama.toLowerCase())) return { success: false, message: 'Nama ini sudah ada dalam senarai pegawai.' };
+    if (emel && lain.some(p => String(p.email || p.emel || '').trim().toLowerCase() === emel)) return { success: false, message: 'E-mel ini sudah digunakan oleh pegawai lain.' };
+    const rec = { nama: nama, jawatan: String(d.jawatan || '').trim(), gred: String(d.gred || '').trim().toUpperCase(), cawangan: caw,
+      pengkhususan: String(d.pengkhususan || '').trim(), tel: _teks_(String(d.tel || '').trim()), email: emel, peranan: String(d.peranan || 'Pegawai').trim() };
+    if (d.id) {
+      const row = _findRow_(sh, d.id); if (row < 0) return { success: false, message: 'Pegawai tidak dijumpai.' };
+      const lama = _rowObj_(sh, row);
+      if (lama.nama === a.s.f.nama && !_isAdminPeranan_(rec.peranan)) return { success: false, message: 'Anda tidak boleh membuang peranan pentadbir anda sendiri.' };
+      _writeFields_(sh, row, rec);
+    } else {
+      rec.id = _newId_('P'); rec.statuspergerakan = 'Belum Dikemaskini';
+      _appendObj_(sh, rec);
+    }
+    return { success: true, pegawai: _senaraiAdminPegawai_() };
+  });
+}
+function deletePegawai(token, id) {
+  return _withLock_(() => {
+    const a = _adminSesi_(token); if (a.err) return a.err;
+    const sh = _sheet_(SHEETS.PEGAWAI), row = _findRow_(sh, id);
+    if (row < 0) return { success: false, message: 'Pegawai tidak dijumpai.' };
+    if (_rowObj_(sh, row).nama === a.s.f.nama) return { success: false, message: 'Anda tidak boleh memadam akaun anda sendiri.' };
+    sh.deleteRow(row);
+    return { success: true, pegawai: _senaraiAdminPegawai_() };
   });
 }
 
