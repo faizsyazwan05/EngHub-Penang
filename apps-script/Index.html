@@ -1391,14 +1391,76 @@ function renderDaily() {
   $('dRows').innerHTML = h || '<div class="empty">Tiada pegawai sepadan.</div>';
 }
 function shiftMonth(n) { const d = new Date(viewY, viewM + n, 1); viewY = d.getFullYear(); viewM = d.getMonth(); renderMonthly(); const w = $('mxWrap'); if (w) w.scrollTop = 0; }
+const PLN_STOP = new Set(['mesy','mesyuarat','meeting','bil','am','pm','pagi','petang','ptg','tgh','dan','di','ke','the','dengan','bersama','untuk','oleh','sesi','satu','hari','office','pejabat','dalam']);
+function plnMasaMula(s) {
+  s = String(s || '').toLowerCase();
+  let m = s.match(/^\s*(\d{1,2})(?:[.:](\d{2}))?\s*(am|pm|pagi|petang|ptg|tgh)?\b/);
+  if (m) {
+    let h = +m[1], mi = +(m[2] || 0); const ap = m[3] || '';
+    if (h > 23 || mi > 59) return null;
+    if (/pm|petang|ptg/.test(ap) && h < 12) h += 12;
+    else if (!ap && h >= 1 && h <= 7) h += 12;
+    else if (ap === 'am' && h >= 1 && h <= 6) h += 12;
+    return h * 60 + mi;
+  }
+  if (/^\s*(pm|petang|ptg)\b/.test(s)) return 14 * 60;
+  if (/^\s*(am|pagi)\b/.test(s)) return 8 * 60;
+  return null;
+}
+function plnLabelMasa(min) { if (min == null) return ''; const h = Math.floor(min / 60), m = min % 60, h12 = ((h + 11) % 12) + 1; return h12 + (m ? '.' + String(m).padStart(2, '0') : '') + (h < 12 ? 'am' : 'pm'); }
+function plnToken(s, lokasiMode) {
+  const out = new Set();
+  const w = String(s || '').replace(/pre[\s-]*vcm/gi, 'prevcm').replace(/[^A-Za-z0-9]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+  for (let i = 0; i < w.length; i++) {
+    const t = w[i].toLowerCase();
+    if (t === 'pkd' || t === 'kk' || t === 'kp' || t === 'hosp' || t === 'hospital' || t === 'klinik') {
+      const rest = []; let j = i + 1;
+      while (j < w.length && rest.length < 3 && !/^\d/.test(w[j]) && !PLN_STOP.has(w[j].toLowerCase())) { rest.push(w[j].toLowerCase()); j++; }
+      const pre = t === 'hospital' || t === 'hosp' ? 'h' : t === 'klinik' ? 'k' : t;
+      if (rest.length) {
+        if (rest.length === 1) out.add(pre + rest[0]);
+        else { out.add(pre + rest.map(x => x[0]).join('')); out.add(pre + rest.join('')); }
+      }
+      rest.forEach(x => out.add(x));
+      if (t === 'klinik' && rest[0] === 'kesihatan') { const r2 = rest.slice(1); if (r2.length) out.add('kk' + r2.map(x => x[0]).join('')); }
+      i = j - 1; continue;
+    }
+    if (t.length < 3 || /^\d+$/.test(t) || PLN_STOP.has(t)) continue;
+    out.add(t);
+  }
+  if (lokasiMode) { const ws = String(s || '').replace(/[^A-Za-z]+/g, ' ').trim().split(/\s+/).filter(x => x.length > 1); if (ws.length > 1) out.add(ws.map(x => x[0].toLowerCase()).join('')); }
+  return out;
+}
+function plnSama(segTok, segMin, m) {
+  const at = plnToken(m.aktiviti), pt = new Set([...at, ...plnToken(m.lokasi, true)]);
+  let n = 0, na = 0; segTok.forEach(t => { if (pt.has(t)) n++; if (at.has(t)) na++; });
+  if (n < 2 && !(n >= 1 && segTok.size === 1)) return false;
+  const mm = plnMasaMula(m.masa);
+  if (segMin != null && mm != null && Math.abs(segMin - mm) > 60) return false;
+  return n / segTok.size >= 0.5 || n / pt.size >= 0.5 || (at.size && na / at.size >= 0.6);
+}
+function plnSegmen(p) {
+  return String(p.catatan || '').split(/\n+|\.{4,}/).map(s => s.trim()).filter(s => /[A-Za-z0-9]/.test(s))
+    .map(s => ({ teks: s, min: plnMasaMula(s), tok: plnToken(s) }));
+}
+function plnBuangMasa(s) { return String(s || '').replace(/^\s*(\d{1,2}([.:]\d{2})?\s*(am|pm|pagi|petang|ptg|tgh)?|am|pm|pagi|petang|ptg)\s*[:\-–]?\s*/i, '').trim() || s; }
+// Entri sehari seorang pegawai: Program dahulu sebagai rujukan; catatan planner yang sama dengan program disembunyikan; disusun ikut masa mula.
 function entriPegawai(nama, ds) {
-  const ps = DATA.planner.filter(p => p.namaPegawai === nama && ds >= p.tarikhMula && ds <= p.tarikhTamat)
-    .map(p => '<button type="button" class="en" onclick="openPlannerEdit(\'' + p.id + '\')"><b>' + esc(p.masa || 'Satu Hari') + '</b><br>' + esc(p.catatan) +
-      (p.lokasi ? '<span class="en-loc">' + esc(p.lokasi) + '</span>' : '') + '</button>');
-  const ms = DATA.mesyuarat.filter(m => ds >= m.tarikh && ds <= (m.tarikhTamat || m.tarikh) && isInvited(m, nama) && (m.rsvp || {})[nama] !== 'Tidak Hadir')
-    .map(m => '<button type="button" class="en meet" onclick="openMeetingEdit(\'' + m.id + '\')"><span style="font-size:9px;font-weight:800;color:var(--purple)">' + esc((m.jenis || 'Mesyuarat').toUpperCase()) + '</span> <b>' + esc(m.masa || '') + '</b><br>' + esc(m.aktiviti) +
-      (m.lokasi ? '<span class="en-loc">' + esc(m.lokasi) + '</span>' : '') + '</button>');
-  return ps.concat(ms);
+  const ms = DATA.mesyuarat.filter(m => ds >= m.tarikh && ds <= (m.tarikhTamat || m.tarikh) && isInvited(m, nama) && (m.rsvp || {})[nama] !== 'Tidak Hadir');
+  const out = [], seen = new Set();
+  ms.forEach(m => out.push({ min: plnMasaMula(m.masa), html: '<button type="button" class="en meet" onclick="openMeetingEdit(\'' + m.id + '\')"><span style="font-size:9px;font-weight:800;color:var(--purple)">' + esc((m.jenis || 'Mesyuarat').toUpperCase()) + '</span> <b>' + esc(m.masa || '') + '</b><br>' + esc(m.aktiviti) +
+      (m.lokasi ? '<span class="en-loc">' + esc(m.lokasi) + '</span>' : '') + '</button>' }));
+  DATA.planner.filter(p => p.namaPegawai === nama && ds >= p.tarikhMula && ds <= p.tarikhTamat).forEach(p => {
+    plnSegmen(p).forEach(sg => {
+      const key = sg.teks.toLowerCase().replace(/\s+/g, ' ');
+      if (seen.has(key)) return; seen.add(key);
+      if (ms.some(m => plnSama(sg.tok, sg.min, m))) return;
+      const lbl = sg.min != null ? plnLabelMasa(sg.min) : (p.masa || 'Satu Hari');
+      out.push({ min: sg.min, html: '<button type="button" class="en" onclick="openPlannerEdit(\'' + p.id + '\')"><b>' + esc(lbl) + '</b><br>' + esc(sg.min != null ? plnBuangMasa(sg.teks) : sg.teks) +
+        (p.lokasi ? '<span class="en-loc">' + esc(p.lokasi) + '</span>' : '') + '</button>' });
+    });
+  });
+  return out.map((e, i) => ({ e: e, i: i })).sort((a, b) => ((a.e.min == null ? -1 : a.e.min) - (b.e.min == null ? -1 : b.e.min)) || a.i - b.i).map(x => x.e.html);
 }
 function renderMonthly() {
   $('mLabel').textContent = BULAN_PENUH[viewM] + ' ' + viewY; if ($('mJump')) $('mJump').value = '';
