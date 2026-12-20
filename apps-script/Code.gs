@@ -827,6 +827,7 @@ function _klasifikasi_(teks, lokasi, waktu) {
   if (/\bmc\b|cuti\s*sakit|\bhospitali[sz]/i.test(t)) return st('Cuti Sakit', 'Cuti sakit');
   if (/\bcuti\b|\bcr\b|\bel\b|annual leave|\bleave\b/i.test(t)) return st('Cuti', 'Bercuti');
   if (/time\s*off|\boff\b|timeoff/i.test(t)) return st(waktu === 'PM' ? 'Off (PM)' : 'Off (AM)', 'Time off');
+  if (/\bhbh\b|hari bekerja hibrid/i.test(t)) return st('WFH', 'Hari Bekerja Hibrid (HBH)');
   if (/\bbdr\b|\bwfh\b|bekerja dari rumah/i.test(t)) return st('WFH', 'Bekerja dari rumah');
   if (/kursus|bengkel|latihan|seminar|konvensyen|persidangan|peperiksaan|sesi amali|workshop|training|\bttt\b|kolokium/i.test(t)) return st('Kursus', RE_DALAMAN.test(t) ? 'Kursus / bengkel (dalaman)' : 'Kursus / bengkel di luar');
   if (/bergerak ke|outstation|lawatan|site visit|\btapak\b|t\s*&\s*c|verifikasi|pemeriksaan|\baudit\b|penilaian|inspection|semakan\s+(pembaikan|defect|letrik|elektrik)|semak letrik|defect|serah tugas|lapor diri/i.test(t)) return st('Lawatan Tapak', 'Lawatan / tugasan luar');
