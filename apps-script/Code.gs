@@ -323,21 +323,12 @@ function getDashboardData(userNama) {
 
   const cawSet = new Set(CAWANGAN.map(c => c.nama).filter(c => pegawai.some(p => p.cawangan === c)));
   pegawai.forEach(p => { if (p.cawangan) cawSet.add(p.cawangan); });
-  const subDash = {};
-  _table_(_sheet_(SHEETS.DASHBOARD)).rows.forEach(d => {
-    const caw = _normCaw_(d.cawangan || d.unit || 'Umum');
-    const nama = d.namasubdashboard || d.nama || '';
-    let link = String(d.link || d.pautan || '').trim();
-    if (!link) return;
-    cawSet.add(caw);
-    if (!subDash[caw]) subDash[caw] = { label: caw, dashboards: [] };
-    link = link.replace(/([?&])authuser=\d+&?/, '$1').replace(/[?&]$/, '');
-    if (!subDash[caw].dashboards.some(x => x.url === link)) subDash[caw].dashboards.push({ label: nama || link, url: link });
-  });
+  let pautan = [];
+  try { pautan = _senaraiPautan_(); } catch (e) { console.error('Pautan: ' + e.message); }
 
   return {
     pegawai: pegawai, tugasan: tugasan, mesyuarat: mesyuarat, planner: planner,
-    cawanganList: Array.from(cawSet).sort((a, b) => _cawIdx_(a) - _cawIdx_(b)), subDashboard: subDash, cuti: cuti,
+    cawanganList: Array.from(cawSet).sort((a, b) => _cawIdx_(a) - _cawIdx_(b)), pautan: pautan, jenisPautan: JENIS_PAUTAN, cawUmum: CAW_UMUM, cuti: cuti,
     cawanganInfo: CAWANGAN.map(c => ({ kod: c.kod, nama: c.nama })),
     nota: _getNota_(userNama), notif: _getNotif_(userNama),
     pengurusan: _getAtasan_(), pemangku: _getPemangku_(),
@@ -1070,4 +1061,409 @@ function janaKataLaluan(token, namaPegawai) {
     _writeFields_(sh, f._row, { katalaluan: _simpanPw_(temp) });
     return { success: true, emel: emel, kataLaluan: temp, message: 'Kata laluan sementara dijana.' };
   });
+}
+
+/* ================================================================== */
+/* PAUTAN IKUT CAWANGAN & JENIS                                        */
+/* ================================================================== */
+const JENIS_PAUTAN = ['Dashboard Cawangan', 'Dashboard Kementerian', 'Pelaporan', 'Lain-lain'];
+const CAW_UMUM = 'Umum (Semua Cawangan)';
+const PAUTAN_HEADERS = ['ID', 'Cawangan', 'Jenis', 'Jenis Lain', 'Nama Sub Dashboard', 'Link', 'Catatan', 'Dicipta Oleh', 'Dicipta'];
+
+function _sheetBuat_(name, headers) {
+  const ss = _ss_();
+  let sh = ss.getSheetByName(name);
+  if (!sh) { sh = ss.insertSheet(name); sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  else _ensureHeaders_(sh, headers);
+  return sh;
+}
+const _teks_ = v => { v = v == null ? '' : String(v); return /^[=+\-@]|^\d{4}-\d{2}-\d{2}|^\d+([.\/]\d+)*$/.test(v) ? "'" + v : v; };
+const _cawPengguna_ = f => _normCaw_(f.cawangan || f.unit || '');
+const _isPentadbiran_ = f => _isAdmin_(f.peranan) || /pentadbiran/i.test(_cawPengguna_(f));
+
+function _senaraiPautan_() {
+  const sh = _sheet_(SHEETS.DASHBOARD); if (!sh) return [];
+  _ensureHeaders_(sh, PAUTAN_HEADERS);
+  const rows = _table_(sh).rows, idCol = _idCol_(sh);
+  return rows.map(d => {
+    let link = String(d.link || d.pautan || '').trim();
+    if (!link) return null;
+    if (!/^https?:\/\//i.test(link)) link = 'https://' + link;
+    link = link.replace(/([?&])authuser=\d+&?/, '$1').replace(/[?&]$/, '');
+    if (!d.id) { d.id = _newId_('PTN') + d._row; sh.getRange(d._row, idCol).setValue(d.id); }
+    const caw = /^umum|^semua/i.test(String(d.cawangan || '')) || !String(d.cawangan || '').trim() ? CAW_UMUM : _normCaw_(d.cawangan);
+    let jenis = String(d.jenis || '').trim();
+    if (JENIS_PAUTAN.indexOf(jenis) < 0) jenis = jenis ? 'Lain-lain' : 'Dashboard Cawangan';
+    return { id: d.id, cawangan: caw, jenis: jenis, jenisLain: String(d.jenislain || '').trim(), nama: d.namasubdashboard || d.nama || link, url: link, catatan: d.catatan || '', oleh: d.diciptaoleh || '' };
+  }).filter(Boolean);
+}
+function _bolehUrusPautan_(f, caw) { return _isAdmin_(f.peranan) || caw === _cawPengguna_(f) || caw === CAW_UMUM && _isPentadbiran_(f); }
+
+function savePautan(token, d) {
+  return _withLock_(() => {
+    const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+    d = d || {};
+    const caw = d.cawangan === CAW_UMUM ? CAW_UMUM : _normCaw_(d.cawangan);
+    if (!caw) return { success: false, message: 'Pilih cawangan.' };
+    if (!_bolehUrusPautan_(s.f, caw)) return { success: false, message: 'Anda hanya boleh menambah pautan untuk cawangan anda sendiri.' };
+    const jenis = JENIS_PAUTAN.indexOf(d.jenis) > -1 ? d.jenis : 'Lain-lain';
+    const jenisLain = jenis === 'Lain-lain' ? String(d.jenisLain || '').trim() : '';
+    if (jenis === 'Lain-lain' && !jenisLain) return { success: false, message: 'Nyatakan jenis pautan.' };
+    let url = String(d.url || '').trim();
+    if (!url || !d.nama) return { success: false, message: 'Isi nama dan pautan.' };
+    if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+    const sh = _sheetBuat_(SHEETS.DASHBOARD, PAUTAN_HEADERS);
+    const rec = { cawangan: caw, jenis: jenis, jenislain: jenisLain, namasubdashboard: String(d.nama).trim(), link: url, catatan: String(d.catatan || '').trim() };
+    if (d.id) {
+      const row = _findRow_(sh, d.id); if (row < 0) return { success: false, message: 'Pautan tidak dijumpai.' };
+      const lama = _rowObj_(sh, row);
+      if (!_bolehUrusPautan_(s.f, lama.cawangan === CAW_UMUM ? CAW_UMUM : _normCaw_(lama.cawangan)) && lama.diciptaoleh !== s.f.nama) return { success: false, message: 'Tiada kebenaran mengubah pautan ini.' };
+      _writeFields_(sh, row, rec);
+    } else {
+      rec.id = _newId_('PTN'); rec.diciptaoleh = _validNama_(s.f.nama); rec.dicipta = new Date().toISOString();
+      _appendObj_(sh, rec);
+    }
+    return { success: true, pautan: _senaraiPautan_() };
+  });
+}
+function deletePautan(token, id) {
+  return _withLock_(() => {
+    const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+    const sh = _sheet_(SHEETS.DASHBOARD), row = sh ? _findRow_(sh, id) : -1;
+    if (row < 0) return { success: false, message: 'Pautan tidak dijumpai.' };
+    const lama = _rowObj_(sh, row);
+    if (!_bolehUrusPautan_(s.f, lama.cawangan === CAW_UMUM ? CAW_UMUM : _normCaw_(lama.cawangan)) && lama.diciptaoleh !== s.f.nama) return { success: false, message: 'Tiada kebenaran memadam pautan ini.' };
+    sh.deleteRow(row);
+    return { success: true, pautan: _senaraiPautan_() };
+  });
+}
+
+/* ================================================================== */
+/* SURAT MASUK & SURAT KELUAR (dengan semakan, tandatangan dan cop)    */
+/* ================================================================== */
+const SH_MASUK = 'Surat Masuk', SH_KELUAR = 'Surat Keluar', SH_TETAPAN = 'Tetapan Surat';
+const MASUK_HEADERS = ['ID', 'No Rujukan', 'Tarikh Surat', 'Tarikh Terima', 'Daripada', 'Perkara', 'Fail ID', 'Arahan KJ', 'Cawangan Tindakan', 'Pegawai Tindakan', 'Tarikh Akhir', 'Status', 'Maklum Balas', 'Didaftar Oleh', 'Dicipta', 'Dikemas Kini'];
+const KELUAR_HEADERS = ['ID', 'No Rujukan', 'Tarikh', 'Penerima', 'Alamat', 'UP', 'Salam', 'Perkara', 'Isi', 'SK', 'Cawangan', 'Penyedia', 'Penyemak', 'Status', 'Doc ID', 'PDF ID', 'Lampiran ID', 'Ulasan', 'Emel', 'Guna Cop', 'Dihantar', 'Disemak', 'Dicipta', 'Dikemas Kini'];
+const KEPALA_SURAT_LALAI = 'KEMENTERIAN KESIHATAN MALAYSIA\nJABATAN KESIHATAN NEGERI PULAU PINANG\nBAHAGIAN PERKHIDMATAN KEJURUTERAAN\nJalan Residensi, 10450 Georgetown, Pulau Pinang\nTel: 604-217 5100   Laman sesawang: jknpenang.moh.gov.my';
+
+function _tetapanSurat_() {
+  const sh = _sheetBuat_(SH_TETAPAN, ['Kunci', 'Nilai']), o = {};
+  _table_(sh).rows.forEach(r => { if (r.kunci) o[r.kunci] = r.nilai; });
+  return o;
+}
+function _setTetapanSurat_(k, v) {
+  const sh = _sheetBuat_(SH_TETAPAN, ['Kunci', 'Nilai']), n = sh.getLastRow();
+  if (n >= 2) {
+    const keys = sh.getRange(2, 1, n - 1, 1).getValues();
+    for (let i = 0; i < keys.length; i++) if (String(keys[i][0]) === k) { sh.getRange(i + 2, 2).setValue(_teks_(v)); return; }
+  }
+  sh.appendRow([k, _teks_(v)]);
+}
+function _folderSurat_(sub) {
+  const props = PropertiesService.getScriptProperties();
+  let akar = null; const id = props.getProperty('FOLDER_SURAT');
+  if (id) { try { akar = DriveApp.getFolderById(id); } catch (e) { akar = null; } }
+  if (!akar) { akar = DriveApp.createFolder('EngHub Penang - Surat'); props.setProperty('FOLDER_SURAT', akar.getId()); }
+  if (!sub) return akar;
+  const it = akar.getFoldersByName(sub);
+  return it.hasNext() ? it.next() : akar.createFolder(sub);
+}
+function _simpanFail_(fail, sub, nama) {
+  if (!fail || !fail.data) return '';
+  const bytes = Utilities.base64Decode(String(fail.data));
+  if (!bytes.length || bytes.length > 15 * 1024 * 1024) throw new Error('Fail mesti kurang daripada 15 MB.');
+  return _folderSurat_(sub).createFile(Utilities.newBlob(bytes, fail.mime || 'application/octet-stream', nama || fail.nama || 'fail')).getId();
+}
+const _urlFail_ = id => id ? 'https://drive.google.com/file/d/' + id + '/view' : '';
+const _urlDoc_ = id => id ? 'https://docs.google.com/document/d/' + id + '/edit' : '';
+
+function _pegawaiSemua_() { return _table_(_sheet_(SHEETS.PEGAWAI)).rows.filter(p => _validNama_(p.nama || p.name)); }
+// Ketua cawangan (peranan "Ketua Cawangan") dan Ketua Jurutera, untuk pilihan penyemak / penerima tugasan.
+function _penyemakList_() {
+  const tet = _tetapanSurat_();
+  return _pegawaiSemua_().filter(p => /ketua (cawangan|jurutera|unit)/i.test(String(p.peranan || ''))).map(p => {
+    const em = String(p.email || '').toLowerCase().trim();
+    return { nama: _validNama_(p.nama), jawatan: p.jawatan || '', peranan: p.peranan || '', cawangan: _normCaw_(p.cawangan), email: em,
+      adaTtd: !!tet['ttdId:' + em], adaCop: !!tet['copId:' + em] };
+  }).sort((a, b) => /jurutera/i.test(b.peranan) - /jurutera/i.test(a.peranan) || _cawIdx_(a.cawangan) - _cawIdx_(b.cawangan));
+}
+function _ketuaCawangan_(caw) { return _pegawaiSemua_().filter(p => /ketua (cawangan|unit)/i.test(String(p.peranan || '')) && _normCaw_(p.cawangan) === caw).map(p => _validNama_(p.nama)); }
+function _emelNama_(nama) { const p = _pegawaiSemua_().find(x => _validNama_(x.nama) === nama); return p ? String(p.email || '').trim() : ''; }
+function _hantarEmel_(namaList, subjek, badan) {
+  let url = ''; try { url = ScriptApp.getService().getUrl(); } catch (e) {}
+  namaList.forEach(n => {
+    const em = _emelNama_(n); if (!em || em.indexOf('@') < 0) return;
+    try { MailApp.sendEmail({ to: em, subject: APP_NAME + ': ' + subjek, body: 'Salam ' + n + ',\n\n' + badan + (url ? '\n\nBuka EngHub: ' + url : '') + '\n\n(E-mel automatik EngHub Penang)', name: APP_NAME }); } catch (e) {}
+  });
+}
+
+function _mapMasuk_(r) {
+  return { id: r.id, noRujukan: r.norujukan || '', tarikhSurat: _nd_(r.tarikhsurat), tarikhTerima: _nd_(r.tarikhterima), daripada: r.daripada || '', perkara: r.perkara || '',
+    failUrl: _urlFail_(r.failid), arahanKJ: r.arahankj || '', cawangan: String(r.cawangantindakan || '').split(',').map(s => s.trim()).filter(Boolean),
+    pegawai: String(r.pegawaitindakan || '').split(',').map(s => s.trim()).filter(Boolean), tarikhAkhir: _nd_(r.tarikhakhir), status: r.status || 'Baharu',
+    maklumBalas: r.maklumbalas || '', didaftarOleh: r.didaftaroleh || '', dicipta: r.dicipta || '', dikemaskini: r.dikemaskini || '' };
+}
+function _mapKeluar_(r) {
+  return { id: r.id, noRujukan: r.norujukan || '', tarikh: _nd_(r.tarikh), penerima: r.penerima || '', alamat: r.alamat || '', up: r.up || '', salam: r.salam || 'Tuan/Puan,',
+    perkara: r.perkara || '', isi: r.isi || '', sk: r.sk || '', cawangan: r.cawangan || '', penyedia: r.penyedia || '', penyemak: r.penyemak || '', status: r.status || 'Draf',
+    docUrl: _urlDoc_(r.docid), pdfUrl: _urlFail_(r.pdfid), lampiranUrl: _urlFail_(r.lampiranid), ulasan: r.ulasan || '', emel: r.emel === 'Ya', gunaCop: r.gunacop !== 'Tidak',
+    dihantar: r.dihantar || '', disemak: r.disemak || '', dicipta: r.dicipta || '' };
+}
+
+function getSurat(token) {
+  const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+  const me = _validNama_(s.f.nama), caw = _cawPengguna_(s.f), admin = _isAdmin_(s.f.peranan), tadbir = _isPentadbiran_(s.f);
+  const masuk = _table_(_sheetBuat_(SH_MASUK, MASUK_HEADERS)).rows.map(_mapMasuk_)
+    .filter(m => tadbir || m.cawangan.indexOf(caw) > -1 || m.pegawai.indexOf(me) > -1).reverse();
+  const keluar = _table_(_sheetBuat_(SH_KELUAR, KELUAR_HEADERS)).rows.map(_mapKeluar_)
+    .filter(k => admin || tadbir || k.penyedia === me || k.penyemak === me || (k.cawangan === caw && /ketua/i.test(s.f.peranan))).reverse();
+  const tet = _tetapanSurat_(), em = s.emel;
+  return { success: true, masuk: masuk, keluar: keluar, penyemak: _penyemakList_(), bolehDaftar: tadbir, admin: admin,
+    tetapan: { kepala: tet.kepala || KEPALA_SURAT_LALAI, adaLogo: !!tet.logoId, lakaranLogo: tet.logoLak || '' },
+    saya: { lakaranTtd: tet['ttdLak:' + em] || '', lakaranCop: tet['copLak:' + em] || '' } };
+}
+
+// ---------- Surat Masuk (diurus oleh Pentadbiran) ----------
+function saveSuratMasuk(token, d, fail) {
+  return _withLock_(() => {
+    const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+    if (!_isPentadbiran_(s.f)) return { success: false, message: 'Hanya Pentadbiran boleh mendaftar dan mengagih surat masuk.' };
+    d = d || {};
+    if (!d.perkara || !d.daripada) return { success: false, message: 'Isi perkara dan pengirim.' };
+    const sh = _sheetBuat_(SH_MASUK, MASUK_HEADERS), now = new Date().toISOString();
+    const caw = (d.cawangan || []).map(_normCaw_).filter(Boolean), peg = (d.pegawai || []).filter(Boolean);
+    const rec = { norujukan: _teks_(d.noRujukan || ''), tarikhsurat: _teks_(d.tarikhSurat || ''), tarikhterima: _teks_(d.tarikhTerima || ''), daripada: d.daripada, perkara: d.perkara,
+      arahankj: d.arahanKJ || '', cawangantindakan: caw.join(', '), pegawaitindakan: peg.join(', '), tarikhakhir: _teks_(d.tarikhAkhir || ''), dikemaskini: now };
+    let row = -1, lama = null;
+    if (d.id) { row = _findRow_(sh, d.id); if (row < 0) return { success: false, message: 'Surat tidak dijumpai.' }; lama = _mapMasuk_(_rowObj_(sh, row)); }
+    if (fail && fail.data) rec.failid = _simpanFail_(fail, 'Surat Masuk', (d.noRujukan ? d.noRujukan + ' - ' : '') + (fail.nama || 'surat'));
+    const id = d.id || _newId_('SM');
+    if (!lama) { rec.status = caw.length || peg.length ? 'Diagihkan' : 'Baharu'; }
+    else if (lama.status === 'Baharu' && (caw.length || peg.length)) rec.status = 'Diagihkan';
+    if (row > 0) _writeFields_(sh, row, rec);
+    else { rec.id = id; rec.didaftaroleh = _validNama_(s.f.nama); rec.dicipta = now; _appendObj_(sh, rec); }
+    // Notifikasi kepada ketua cawangan & pegawai yang baru diagihkan.
+    const lamaCaw = lama ? lama.cawangan : [], lamaPeg = lama ? lama.pegawai : [];
+    const baru = [].concat(...caw.filter(c => lamaCaw.indexOf(c) < 0).map(_ketuaCawangan_), peg.filter(p => lamaPeg.indexOf(p) < 0));
+    const penerima = Array.from(new Set(baru));
+    if (penerima.length) {
+      const tajuk = 'Surat masuk untuk tindakan';
+      const mesej = d.perkara + (d.arahanKJ ? ' | Arahan KJ: ' + d.arahanKJ : '') + (d.tarikhAkhir ? ' | Tarikh akhir: ' + _fmtDate_(d.tarikhAkhir) : '');
+      _notify_(penerima, 'surat', tajuk, mesej, 'tab6', id, _validNama_(s.f.nama));
+      if (d.emel) _hantarEmel_(penerima, tajuk + ': ' + d.perkara, 'Surat masuk berikut telah diagihkan kepada anda/cawangan anda untuk tindakan.\n\nPerkara: ' + d.perkara + '\nDaripada: ' + d.daripada + (d.noRujukan ? '\nNo. Rujukan: ' + d.noRujukan : '') + (d.arahanKJ ? '\nArahan Ketua Jurutera: ' + d.arahanKJ : '') + (d.tarikhAkhir ? '\nTarikh akhir: ' + _fmtDate_(d.tarikhAkhir) : ''));
+    }
+    return { success: true, id: id };
+  });
+}
+function kemaskiniSuratMasuk(token, id, status, maklumBalas) {
+  return _withLock_(() => {
+    const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+    const sh = _sheetBuat_(SH_MASUK, MASUK_HEADERS), row = _findRow_(sh, id); if (row < 0) return { success: false, message: 'Surat tidak dijumpai.' };
+    const m = _mapMasuk_(_rowObj_(sh, row)), me = _validNama_(s.f.nama);
+    if (!_isPentadbiran_(s.f) && m.cawangan.indexOf(_cawPengguna_(s.f)) < 0 && m.pegawai.indexOf(me) < 0) return { success: false, message: 'Surat ini bukan untuk tindakan anda.' };
+    if (['Diagihkan', 'Dalam Tindakan', 'Selesai'].indexOf(status) < 0) return { success: false, message: 'Status tidak sah.' };
+    _writeFields_(sh, row, { status: status, maklumbalas: String(maklumBalas || ''), dikemaskini: new Date().toISOString() });
+    if (status === 'Selesai' && m.didaftarOleh && m.didaftarOleh !== me) _notify_([m.didaftarOleh], 'surat', 'Surat masuk selesai', m.perkara + ' (oleh ' + me + ')', 'tab6', id);
+    return { success: true };
+  });
+}
+function deleteSuratMasuk(token, id) {
+  return _withLock_(() => {
+    const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+    if (!_isPentadbiran_(s.f)) return { success: false, message: 'Hanya Pentadbiran boleh memadam surat masuk.' };
+    const sh = _sheetBuat_(SH_MASUK, MASUK_HEADERS), row = _findRow_(sh, id); if (row < 0) return { success: false, message: 'Surat tidak dijumpai.' };
+    sh.deleteRow(row); return { success: true };
+  });
+}
+
+// ---------- Surat Keluar ----------
+function _p_(body, text, o) {
+  o = o || {};
+  const p = body.appendParagraph(String(text == null ? '' : text));
+  p.setFontFamily('Arial').setFontSize(o.sz || 11).setBold(!!o.b).setSpacingAfter(o.after == null ? 6 : o.after).setSpacingBefore(0).setLineSpacing(1.1).setForegroundColor('#000000');
+  if (o.al) p.setAlignment(o.al);
+  if (o.ind) p.setIndentStart(o.ind).setIndentFirstLine(o.ind1 == null ? o.ind : o.ind1);
+  return p;
+}
+function _imejMuat_(par, fileId, maxW, maxH) {
+  try { const im = par.appendInlineImage(DriveApp.getFileById(fileId).getBlob()); const k = Math.min(maxW / im.getWidth(), maxH / im.getHeight(), 1); im.setWidth(Math.round(im.getWidth() * k)).setHeight(Math.round(im.getHeight() * k)); return true; } catch (e) { return false; }
+}
+function _hijri_() { try { return new Intl.DateTimeFormat('ms-MY-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()).replace(/\s*(H|AH|SH)\.?$/i, '') + 'H'; } catch (e) { return ''; } }
+const _tarikhPenuh_ = s => { const m = String(_nd_(s) || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? Number(m[3]) + ' ' + BULAN_MS[Number(m[2]) - 1] + ' ' + m[1] : String(s || ''); };
+
+// Bina (atau bina semula) Google Doc surat dalam format rasmi. tandatangan = {nama, jawatan, email, cop} jika diluluskan.
+function _binaDoc_(k, docId, lulus) {
+  const tet = _tetapanSurat_(), AL = DocumentApp.HorizontalAlignment;
+  const nama = 'Surat Keluar - ' + (k.noRujukan ? k.noRujukan + ' - ' : '') + k.perkara;
+  let doc = null;
+  if (docId) { try { doc = DocumentApp.openById(docId); doc.getBody().clear(); doc.setName(nama); } catch (e) { doc = null; } }
+  if (!doc) { doc = DocumentApp.create(nama); try { DriveApp.getFileById(doc.getId()).moveTo(_folderSurat_('Surat Keluar')); } catch (e) {} }
+  const b = doc.getBody();
+  b.setMarginTop(50).setMarginBottom(50).setMarginLeft(72).setMarginRight(72);
+  const st = {}; st[DocumentApp.Attribute.FONT_FAMILY] = 'Arial'; st[DocumentApp.Attribute.FONT_SIZE] = 11; b.setAttributes(st);
+  const p0 = b.getChild(0).asParagraph(); p0.setAlignment(AL.CENTER);
+  if (tet.logoId) _imejMuat_(p0, tet.logoId, 90, 90);
+  String(tet.kepala || KEPALA_SURAT_LALAI).split('\n').forEach((l, i) => _p_(b, l, { b: i < 3, sz: i < 3 ? 11 : 9, al: AL.CENTER, after: 0 }));
+  b.appendHorizontalRule();
+  _p_(b, 'Ruj. Kami : ' + (k.noRujukan || '(                    )'), { al: AL.RIGHT, after: 0 });
+  _p_(b, 'Tarikh      : ' + _tarikhPenuh_(k.tarikh), { al: AL.RIGHT, after: 12 });
+  String(k.penerima || '').split('\n').forEach(l => { if (l.trim()) _p_(b, l, { b: true, after: 0 }); });
+  String(k.alamat || '').split('\n').forEach(l => { if (l.trim()) _p_(b, l, { after: 0 }); });
+  _p_(b, '', { after: 0 });
+  if (k.up) _p_(b, '(u.p.: ' + k.up + ')', { after: 10 });
+  _p_(b, k.salam || 'Tuan/Puan,', { after: 10 });
+  _p_(b, String(k.perkara || '').toUpperCase(), { b: true, al: AL.JUSTIFY, after: 10 });
+  const per = String(k.isi || '').split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
+  per.forEach((x, i) => _p_(b, (per.length > 1 ? (i + 1) + '.     ' : '') + x, { al: AL.JUSTIFY, after: 10 }));
+  _p_(b, 'Sekian, terima kasih.', { after: 10 });
+  _p_(b, '"MALAYSIA MADANI"', { b: true, after: 0 });
+  _p_(b, '"BERKHIDMAT UNTUK NEGARA"', { b: true, after: 10 });
+  _p_(b, 'Saya yang menjalankan amanah,', { after: 4 });
+  const sp = _p_(b, '', { after: 2 });
+  let ada = false;
+  if (lulus) {
+    const em = String(lulus.email || '').toLowerCase();
+    if (tet['ttdId:' + em]) ada = _imejMuat_(sp, tet['ttdId:' + em], 150, 70) || ada;
+    if (lulus.cop && tet['copId:' + em]) { sp.appendText('     '); ada = _imejMuat_(sp, tet['copId:' + em], 160, 80) || ada; }
+  }
+  if (!ada) { _p_(b, '', { after: 0 }); _p_(b, '', { after: 0 }); }
+  const pen = _pegawaiSemua_().find(x => _validNama_(x.nama) === k.penyemak);
+  _p_(b, '(' + String(k.penyemak || 'NAMA PENANDATANGAN').toUpperCase() + ')', { b: true, after: 0 });
+  if (pen) {
+    if (/ketua jurutera/i.test(pen.peranan || '')) ['Ketua Jurutera Negeri', 'Bahagian Perkhidmatan Kejuruteraan', 'b.p. Pengarah Kesihatan Negeri', 'Jabatan Kesihatan Negeri Pulau Pinang'].forEach(l => _p_(b, l, { after: 0 }));
+    else [pen.jawatan || 'Ketua Cawangan', _normCaw_(pen.cawangan), 'Bahagian Perkhidmatan Kejuruteraan', 'Jabatan Kesihatan Negeri Pulau Pinang'].filter(Boolean).forEach(l => _p_(b, l, { after: 0 }));
+  }
+  if (String(k.sk || '').trim()) {
+    _p_(b, '', { after: 6 }); _p_(b, 's.k.:', { after: 2 });
+    String(k.sk).split('\n').forEach(l => { if (l.trim()) _p_(b, l, { sz: 10, after: 0, ind: 18 }); });
+  }
+  doc.saveAndClose();
+  return doc.getId();
+}
+
+function saveSuratKeluar(token, d, lampiran) {
+  return _withLock_(() => {
+    const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+    d = d || {};
+    if (!d.perkara || !d.penerima) return { success: false, message: 'Isi penerima dan perkara.' };
+    const sh = _sheetBuat_(SH_KELUAR, KELUAR_HEADERS), now = new Date().toISOString(), me = _validNama_(s.f.nama);
+    let row = -1, lama = null;
+    if (d.id) {
+      row = _findRow_(sh, d.id); if (row < 0) return { success: false, message: 'Surat tidak dijumpai.' };
+      lama = _rowObj_(sh, row);
+      if (lama.penyedia !== me && !_isAdmin_(s.f.peranan)) return { success: false, message: 'Hanya penyedia surat boleh mengubahnya.' };
+      if (lama.status === 'Diluluskan') return { success: false, message: 'Surat yang sudah diluluskan tidak boleh diubah.' };
+    }
+    const rec = { norujukan: _teks_(d.noRujukan || ''), tarikh: _teks_(d.tarikh || Utilities.formatDate(new Date(), TZ_MY, 'yyyy-MM-dd')), penerima: d.penerima, alamat: d.alamat || '', up: d.up || '',
+      salam: d.salam || 'Tuan/Puan,', perkara: d.perkara, isi: d.isi || '', sk: d.sk || '', penyemak: d.penyemak || '', gunacop: d.gunaCop === false ? 'Tidak' : 'Ya', dikemaskini: now };
+    if (lampiran && lampiran.data) rec.lampiranid = _simpanFail_(lampiran, 'Surat Keluar', 'Lampiran - ' + (lampiran.nama || d.perkara));
+    const k = _mapKeluar_(Object.assign({}, lama || {}, rec));
+    rec.docid = _binaDoc_(k, lama ? lama.docid : '', null);
+    let id = d.id;
+    if (row > 0) { if (lama.status === 'Dikembalikan') rec.status = 'Draf'; _writeFields_(sh, row, rec); }
+    else { id = _newId_('SK'); Object.assign(rec, { id: id, cawangan: _cawPengguna_(s.f), penyedia: me, status: 'Draf', dicipta: now }); _appendObj_(sh, rec); }
+    return { success: true, id: id, docUrl: _urlDoc_(rec.docid) };
+  });
+}
+function hantarSemakan(token, id, penyemak, emel) {
+  return _withLock_(() => {
+    const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+    const sh = _sheetBuat_(SH_KELUAR, KELUAR_HEADERS), row = _findRow_(sh, id); if (row < 0) return { success: false, message: 'Surat tidak dijumpai.' };
+    const r = _rowObj_(sh, row), me = _validNama_(s.f.nama);
+    if (r.penyedia !== me && !_isAdmin_(s.f.peranan)) return { success: false, message: 'Hanya penyedia surat boleh menghantar untuk semakan.' };
+    if (r.status === 'Diluluskan') return { success: false, message: 'Surat ini sudah diluluskan.' };
+    if (!_penyemakList_().some(p => p.nama === penyemak)) return { success: false, message: 'Pilih penyemak (Ketua Cawangan atau Ketua Jurutera).' };
+    _writeFields_(sh, row, { penyemak: penyemak, status: 'Menunggu Semakan', emel: emel ? 'Ya' : 'Tidak', dihantar: new Date().toISOString(), ulasan: '' });
+    const k = _mapKeluar_(Object.assign(r, { penyemak: penyemak }));
+    _binaDoc_(k, r.docid, null);
+    _notify_([penyemak], 'surat', 'Surat keluar menunggu semakan anda', k.perkara + ' (oleh ' + r.penyedia + ')', 'tab6', id);
+    if (emel) _hantarEmel_([penyemak], 'Surat keluar menunggu semakan: ' + k.perkara, r.penyedia + ' menghantar surat keluar untuk semakan dan tandatangan anda.\n\nPerkara: ' + k.perkara + '\nPenerima: ' + k.penerima + '\nDraf: ' + _urlDoc_(r.docid));
+    return { success: true };
+  });
+}
+function semakSurat(token, id, keputusan, ulasan, gunaCop) {
+  return _withLock_(() => {
+    const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+    const sh = _sheetBuat_(SH_KELUAR, KELUAR_HEADERS), row = _findRow_(sh, id); if (row < 0) return { success: false, message: 'Surat tidak dijumpai.' };
+    const r = _rowObj_(sh, row), me = _validNama_(s.f.nama);
+    if (r.penyemak !== me) return { success: false, message: 'Hanya penyemak yang dipilih boleh menyemak surat ini.' };
+    if (r.status !== 'Menunggu Semakan') return { success: false, message: 'Surat ini tidak menunggu semakan.' };
+    const k = _mapKeluar_(r), now = new Date().toISOString();
+    if (keputusan === 'Lulus') {
+      const tet = _tetapanSurat_();
+      if (!tet['ttdId:' + s.emel]) return { success: false, message: 'Muat naik tandatangan anda dahulu (menu Tandatangan & Cop).' };
+      const docId = _binaDoc_(k, r.docid, { email: s.emel, cop: gunaCop !== false });
+      const pdf = DriveApp.getFileById(docId).getAs('application/pdf').setName('Surat Keluar - ' + (k.noRujukan || id) + '.pdf');
+      const pdfId = _folderSurat_('Surat Keluar').createFile(pdf).getId();
+      _writeFields_(sh, row, { status: 'Diluluskan', pdfid: pdfId, ulasan: String(ulasan || ''), disemak: now, gunacop: gunaCop === false ? 'Tidak' : 'Ya' });
+      _notify_([r.penyedia], 'surat', 'Surat keluar diluluskan', k.perkara + ' (oleh ' + me + ')', 'tab6', id);
+      if (k.emel) _hantarEmel_([r.penyedia], 'Surat keluar diluluskan: ' + k.perkara, 'Surat keluar anda telah diluluskan dan ditandatangani oleh ' + me + '.\n\nPerkara: ' + k.perkara + '\nPDF: ' + _urlFail_(pdfId) + (ulasan ? '\nUlasan: ' + ulasan : ''));
+      return { success: true, pdfUrl: _urlFail_(pdfId) };
+    }
+    if (!String(ulasan || '').trim()) return { success: false, message: 'Nyatakan ulasan untuk pembetulan.' };
+    _writeFields_(sh, row, { status: 'Dikembalikan', ulasan: String(ulasan), disemak: now });
+    _notify_([r.penyedia], 'surat', 'Surat keluar dikembalikan untuk pembetulan', k.perkara + ': ' + ulasan, 'tab6', id);
+    if (k.emel) _hantarEmel_([r.penyedia], 'Surat keluar perlu pembetulan: ' + k.perkara, me + ' mengembalikan surat keluar anda untuk pembetulan.\n\nPerkara: ' + k.perkara + '\nUlasan: ' + ulasan + '\nDraf: ' + _urlDoc_(r.docid));
+    return { success: true };
+  });
+}
+function deleteSuratKeluar(token, id) {
+  return _withLock_(() => {
+    const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+    const sh = _sheetBuat_(SH_KELUAR, KELUAR_HEADERS), row = _findRow_(sh, id); if (row < 0) return { success: false, message: 'Surat tidak dijumpai.' };
+    const r = _rowObj_(sh, row);
+    if (r.penyedia !== _validNama_(s.f.nama) && !_isAdmin_(s.f.peranan)) return { success: false, message: 'Tiada kebenaran.' };
+    if (r.status === 'Diluluskan' && !_isAdmin_(s.f.peranan)) return { success: false, message: 'Surat yang sudah diluluskan hanya boleh dipadam oleh pentadbir.' };
+    if (r.docid) { try { DriveApp.getFileById(r.docid).setTrashed(true); } catch (e) {} }
+    sh.deleteRow(row); return { success: true };
+  });
+}
+
+// ---------- Tandatangan, cop & kepala surat ----------
+// jenis: ttd | cop. untukNama: pentadbir boleh muat naik bagi pihak orang lain (cth. Ketua Jurutera).
+function uploadTtdCop(token, jenis, d, untukNama) {
+  return _withLock_(() => {
+    const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+    if (['ttd', 'cop'].indexOf(jenis) < 0) return { success: false, message: 'Jenis tidak sah.' };
+    let em = s.emel;
+    if (untukNama && untukNama !== _validNama_(s.f.nama)) {
+      if (!_isAdmin_(s.f.peranan)) return { success: false, message: 'Hanya pentadbir boleh memuat naik bagi pihak pegawai lain.' };
+      em = _emelNama_(untukNama).toLowerCase(); if (!em) return { success: false, message: 'Pegawai itu tiada e-mel.' };
+    }
+    const tet = _tetapanSurat_(), kId = jenis + 'Id:' + em, kLak = jenis + 'Lak:' + em, lama = tet[kId];
+    if (!d) { _setTetapanSurat_(kId, ''); _setTetapanSurat_(kLak, ''); if (lama) { try { DriveApp.getFileById(lama).setTrashed(true); } catch (e) {} } return { success: true }; }
+    const lak = String(d.lakaran || '');
+    if (!/^data:image\/(png|jpeg);base64,/.test(lak) || lak.length > 45000) return { success: false, message: 'Gambar tidak sah.' };
+    const id = _simpanFail_({ data: d.data, mime: d.mime || 'image/png' }, 'Tandatangan & Cop', jenis + '-' + em + (/png/.test(d.mime) ? '.png' : '.jpg'));
+    _setTetapanSurat_(kId, id); _setTetapanSurat_(kLak, lak);
+    if (lama) { try { DriveApp.getFileById(lama).setTrashed(true); } catch (e) {} }
+    return { success: true };
+  });
+}
+function saveKepalaSurat(token, kepala, logo) {
+  return _withLock_(() => {
+    const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+    if (!_isAdmin_(s.f.peranan)) return { success: false, message: 'Hanya pentadbir boleh menukar kepala surat.' };
+    if (kepala != null) _setTetapanSurat_('kepala', String(kepala));
+    if (logo && logo.data) {
+      const lama = _tetapanSurat_().logoId;
+      _setTetapanSurat_('logoId', _simpanFail_({ data: logo.data, mime: logo.mime }, 'Tandatangan & Cop', 'logo' + (/png/.test(logo.mime) ? '.png' : '.jpg')));
+      _setTetapanSurat_('logoLak', String(logo.lakaran || ''));
+      if (lama) { try { DriveApp.getFileById(lama).setTrashed(true); } catch (e) {} }
+    }
+    return { success: true };
+  });
+}
+function lakaranTtdCop(token, untukNama) {
+  const s = _sesi_(token); if (!s || !_isAdmin_(s.f.peranan)) return { success: false, message: 'Tiada kebenaran.' };
+  const em = _emelNama_(untukNama).toLowerCase(), tet = _tetapanSurat_();
+  return { success: true, ttd: tet['ttdLak:' + em] || '', cop: tet['copLak:' + em] || '' };
+}
+
+// Dijalankan sekali dari editor: kebenaran Drive/Docs/e-mel + tetapkan peranan Ketua Cawangan.
+function sediakanSurat() {
+  _sheetBuat_(SH_MASUK, MASUK_HEADERS); _sheetBuat_(SH_KELUAR, KELUAR_HEADERS); _sheetBuat_(SH_TETAPAN, ['Kunci', 'Nilai']);
+  _sheetBuat_(SHEETS.DASHBOARD, PAUTAN_HEADERS); _senaraiPautan_();
+  _folderSurat_('Surat Masuk'); _folderSurat_('Surat Keluar');
+  Logger.log('Folder surat: ' + _folderSurat_().getUrl());
 }

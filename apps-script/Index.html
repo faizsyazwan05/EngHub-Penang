@@ -242,6 +242,29 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 .lg-or:before,.lg-or:after{content:'';flex:1;height:1px;background:var(--border)}
 .pw-out{font:700 18px/1.3 ui-monospace,Consolas,monospace;letter-spacing:.06em;background:var(--brand-soft);border:1px dashed var(--brand);border-radius:10px;padding:10px 12px;margin:10px 0;user-select:all;word-break:break-all}
 @media(max-width:860px){.lg{grid-template-columns:1fr;grid-template-rows:auto 1fr}.lg-brand{padding:28px 24px;gap:14px}.lg-brand h1{font-size:40px}.lg-brand ul,.lg-foot{display:none}.lg-logo{width:56px;height:56px;margin-bottom:12px}}
+
+/* Pautan & Surat */
+.nav-badge{margin-left:auto;background:var(--danger);color:#fff;font-size:10.5px;font-weight:800;border-radius:20px;padding:1px 7px}
+.ptn-caw{margin-bottom:16px}
+.ptn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+.ptn-jenis{font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--txt-3);margin:10px 0 6px 2px}
+.ptn{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-left:3px solid var(--cc);border-radius:12px;background:var(--surface);text-decoration:none;color:inherit;min-width:0}
+.ptn:hover{border-color:var(--cc)}
+.ptn .t{flex:1;min-width:0}.ptn b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ptn small{color:var(--txt-3);font-size:11.5px}
+.ptn .btn-ico{flex:none}
+.seg{display:flex;gap:4px;background:var(--surface-2);padding:4px;border-radius:12px;margin-bottom:12px;overflow-x:auto}
+.seg button{flex:1;border:none;background:none;padding:9px 12px;border-radius:9px;font:inherit;font-size:13px;font-weight:700;color:var(--txt-2);cursor:pointer;white-space:nowrap}
+.seg button.active{background:var(--surface);color:var(--brand);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.seg .cnt{font-size:11px;color:var(--txt-3)}
+.ckgrid{display:flex;flex-wrap:wrap;gap:6px}
+.ckgrid label{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:9px;border:1px solid var(--border);font-size:12.5px;font-weight:700;cursor:pointer;background:var(--cs)}
+.ckgrid input{width:auto}
+.sr-meta{display:grid;grid-template-columns:130px 1fr;gap:6px 12px;font-size:13px;margin-bottom:12px}.sr-meta b{color:var(--txt-3);font-weight:700}
+.ttd-box{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.ttd-prev{height:110px;border:1px dashed var(--border);border-radius:12px;display:flex;align-items:center;justify-content:center;background:#fff;margin:8px 0}
+.ttd-prev img{max-height:96px;max-width:90%}
+.st-Draf{background:var(--surface-2);color:var(--txt-3)}
+@media(max-width:720px){.sr-meta{grid-template-columns:1fr}.ptn-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -251,6 +274,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 <symbol id="i-tasks" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></symbol>
 <symbol id="i-move" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></symbol>
 <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
 <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
 <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -328,6 +352,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
       <button type="button" class="nav-btn" data-tab="tab2" onclick="switchTab('tab2')"><svg class="ic"><use href="#i-tasks"/></svg>Tugasan</button>
       <button type="button" class="nav-btn" data-tab="tab3" onclick="switchTab('tab3')"><svg class="ic"><use href="#i-move"/></svg>Pergerakan</button>
       <button type="button" class="nav-btn" data-tab="tab4" onclick="switchTab('tab4')"><svg class="ic"><use href="#i-cal"/></svg>Program</button>
+      <button type="button" class="nav-btn" data-tab="tab6" onclick="switchTab('tab6')"><svg class="ic"><use href="#i-mail"/></svg>Surat<span class="nav-badge hidden" id="suratBadge"></span></button>
       <button type="button" class="nav-btn" data-tab="tab5" onclick="switchTab('tab5')"><svg class="ic"><use href="#i-link"/></svg>Pautan & Fail</button>
     </nav>
 
@@ -484,8 +509,9 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 
       <!-- TAB 5: PAUTAN & FAIL -->
       <section class="tab-panel" id="tab5">
-        <div class="page-h"><div><h2>Pautan Dashboard & Dokumen</h2><p>Pautan pantas cawangan dan folder Google Drive rasmi</p></div></div>
-        <div class="bento bento-3" id="hubGrid" style="margin-bottom:18px"></div>
+        <div class="page-h"><div><h2>Pautan Dashboard & Dokumen</h2><p>Disusun ikut cawangan dan jenis pautan</p></div><button type="button" class="btn btn-primary" onclick="openPautan()">+ Tambah Pautan</button></div>
+        <div class="chips" id="ptnFilter" style="margin-bottom:12px"></div>
+        <div id="hubGrid" style="margin-bottom:18px"></div>
         <div class="bento bento-2">
           <div class="card">
             <div class="card-h"><h3>Muat Turun Borang & Templat</h3></div>
@@ -499,6 +525,18 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
           </div>
         </div>
       </section>
+
+      <!-- TAB 6: SURAT MASUK & KELUAR -->
+      <section class="tab-panel" id="tab6">
+        <div class="page-h"><div><h2>Surat Masuk & Surat Keluar</h2><p>Agihan surat masuk dan semakan surat keluar bertandatangan</p></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn hidden" id="btnDaftarMasuk" onclick="openMasuk()">+ Daftar Surat Masuk</button><button type="button" class="btn btn-primary" onclick="openKeluar()">+ Surat Keluar</button></div></div>
+        <div class="seg" id="suratSeg">
+          <button type="button" class="active" data-s="masuk" onclick="suratSeg('masuk')">Surat Masuk <span class="cnt" id="cntMasuk"></span></button>
+          <button type="button" data-s="keluar" onclick="suratSeg('keluar')">Surat Keluar <span class="cnt" id="cntKeluar"></span></button>
+          <button type="button" data-s="ttd" onclick="suratSeg('ttd')">Tandatangan & Cop</button>
+        </div>
+        <div class="card" id="suratBody"><div class="empty">Memuatkan...</div></div>
+      </section>
     </div>
   </main>
 
@@ -507,9 +545,93 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
     <button type="button" data-tab="tab2" onclick="switchTab('tab2')"><svg class="ic"><use href="#i-tasks"/></svg>Tugasan</button>
     <button type="button" data-tab="tab3" onclick="switchTab('tab3')"><svg class="ic"><use href="#i-move"/></svg>Pergerakan</button>
     <button type="button" data-tab="tab4" onclick="switchTab('tab4')"><svg class="ic"><use href="#i-cal"/></svg>Program</button>
+    <button type="button" data-tab="tab6" onclick="switchTab('tab6')"><svg class="ic"><use href="#i-mail"/></svg>Surat</button>
     <button type="button" data-tab="tab5" onclick="switchTab('tab5')"><svg class="ic"><use href="#i-link"/></svg>Pautan</button>
   </nav>
 </div>
+
+
+<!-- MODAL: PAUTAN -->
+<div class="overlay hidden" id="pautanModal"><div class="modal">
+  <button type="button" class="close-x" onclick="closeModal('pautanModal')"><svg class="ic"><use href="#i-x"/></svg></button>
+  <h3 id="ptnTitle">Tambah Pautan</h3>
+  <input type="hidden" id="ptnId">
+  <div class="row">
+    <div class="field"><label>Cawangan</label><select id="ptnCaw"></select></div>
+    <div class="field"><label>Jenis Pautan</label><select id="ptnJenis" onchange="$('ptnLainBox').classList.toggle('hidden', this.value !== 'Lain-lain')"></select></div>
+  </div>
+  <div class="field hidden" id="ptnLainBox"><label>Nyatakan jenis</label><input type="text" id="ptnLain" placeholder="cth. Borang, Garis Panduan, Sistem"></div>
+  <div class="field"><label>Nama Pautan</label><input type="text" id="ptnNama" placeholder="cth. Dashboard Projek CIP 2027"></div>
+  <div class="field"><label>Pautan (URL)</label><input type="url" id="ptnUrl" placeholder="https://"></div>
+  <div class="field"><label>Catatan (pilihan)</label><input type="text" id="ptnCatatan"></div>
+  <div class="macts"><button type="button" class="btn btn-danger hidden" id="btnDelPtn" onclick="deletePautan()">Padam</button><button type="button" class="btn" onclick="closeModal('pautanModal')">Batal</button><button type="button" class="btn btn-primary" id="btnSavePtn" onclick="submitPautan()">Simpan</button></div>
+</div></div>
+
+<!-- MODAL: SURAT MASUK -->
+<div class="overlay hidden" id="masukModal"><div class="modal" style="max-width:620px">
+  <button type="button" class="close-x" onclick="closeModal('masukModal')"><svg class="ic"><use href="#i-x"/></svg></button>
+  <h3 id="smTitle">Daftar Surat Masuk</h3>
+  <input type="hidden" id="smId">
+  <div id="smEdit">
+    <div class="row">
+      <div class="field"><label>No. Rujukan Surat</label><input type="text" id="smRuj"></div>
+      <div class="field"><label>Tarikh Surat</label><input type="date" id="smTSurat"></div>
+      <div class="field"><label>Tarikh Terima</label><input type="date" id="smTTerima"></div>
+    </div>
+    <div class="field"><label>Daripada</label><input type="text" id="smDari" placeholder="cth. Bahagian Perkhidmatan Kejuruteraan, KKM"></div>
+    <div class="field"><label>Perkara</label><input type="text" id="smPerkara"></div>
+    <div class="field"><label>Salinan surat (PDF / gambar, pilihan)</label><input type="file" id="smFail" accept=".pdf,image/*,.doc,.docx"><a id="smFailLink" class="muted hidden" target="_blank" style="font-size:12px"></a></div>
+    <div class="field"><label>Arahan Ketua Jurutera</label><textarea id="smArahan" rows="2" placeholder="cth. CKF ambil tindakan dan maklumkan status sebelum 15/1"></textarea></div>
+    <div class="field"><label>Cawangan untuk tindakan</label><div class="ckgrid" id="smCaw"></div></div>
+    <div class="row">
+      <div class="field"><label>Pegawai untuk tindakan (pilihan)</label><select id="smPeg" multiple size="4"></select></div>
+      <div class="field"><label>Tarikh Akhir Tindakan</label><input type="date" id="smAkhir"></div>
+    </div>
+    <label class="ck" style="border:none;padding:2px 0 8px"><input type="checkbox" id="smEmel" checked>Hantar e-mel kepada ketua cawangan / pegawai yang diagihkan</label>
+  </div>
+  <div id="smView"></div>
+  <div class="macts" id="smActs"></div>
+</div></div>
+
+<!-- MODAL: SURAT KELUAR -->
+<div class="overlay hidden" id="keluarModal"><div class="modal" style="max-width:680px">
+  <button type="button" class="close-x" onclick="closeModal('keluarModal')"><svg class="ic"><use href="#i-x"/></svg></button>
+  <h3 id="skTitle">Surat Keluar Baharu</h3>
+  <p class="muted" style="font-size:12px;margin:-4px 0 12px">Surat dijana dalam format rasmi BPKJ (Google Docs). Tandatangan dan cop dimasukkan secara automatik selepas penyemak meluluskan.</p>
+  <input type="hidden" id="skId">
+  <div class="row">
+    <div class="field"><label>Ruj. Kami</label><input type="text" id="skRuj" placeholder="cth. JKNPP.BPKJ.600-1/2/3 ( )"></div>
+    <div class="field"><label>Tarikh</label><input type="date" id="skTarikh"></div>
+  </div>
+  <div class="row">
+    <div class="field"><label>Penerima (nama / jawatan)</label><textarea id="skPenerima" rows="2" placeholder="Pengarah&#10;Hospital ..."></textarea></div>
+    <div class="field"><label>Alamat</label><textarea id="skAlamat" rows="2"></textarea></div>
+  </div>
+  <div class="row">
+    <div class="field"><label>u.p. (pilihan)</label><input type="text" id="skUp"></div>
+    <div class="field"><label>Panggilan</label><select id="skSalam"><option>Tuan/Puan,</option><option>Tuan,</option><option>Puan,</option><option>YBhg. Dato',</option><option>YBhg. Datuk,</option><option>YBrs. Dr.,</option></select></div>
+  </div>
+  <div class="field"><label>Perkara</label><input type="text" id="skPerkara"></div>
+  <div class="field"><label>Isi surat (pisahkan perenggan dengan satu baris kosong; perenggan akan dinomborkan)</label><textarea id="skIsi" rows="8"></textarea></div>
+  <div class="field"><label>s.k. (satu baris setiap penerima salinan, pilihan)</label><textarea id="skSk" rows="2"></textarea></div>
+  <div class="row">
+    <div class="field"><label>Ditandatangani oleh (penyemak)</label><select id="skPenyemak"></select></div>
+    <div class="field"><label>Lampiran (pilihan)</label><input type="file" id="skLampiran"><a id="skLampiranLink" class="muted hidden" target="_blank" style="font-size:12px"></a></div>
+  </div>
+  <label class="ck" style="border:none;padding:2px 0 4px"><input type="checkbox" id="skEmel" checked>Hantar e-mel kepada penyemak (dan kepada saya bila status berubah)</label>
+  <div class="macts"><button type="button" class="btn btn-danger hidden" id="btnDelSk" onclick="deleteKeluar()">Padam</button><button type="button" class="btn" id="btnSaveSk" onclick="submitKeluar(false)">Simpan Draf</button><button type="button" class="btn btn-primary" id="btnHantarSk" onclick="submitKeluar(true)">Simpan & Hantar untuk Semakan</button></div>
+</div></div>
+
+<!-- MODAL: SEMAK SURAT KELUAR -->
+<div class="overlay hidden" id="semakModal"><div class="modal" style="max-width:560px">
+  <button type="button" class="close-x" onclick="closeModal('semakModal')"><svg class="ic"><use href="#i-x"/></svg></button>
+  <h3>Semakan Surat Keluar</h3>
+  <input type="hidden" id="smkId">
+  <div id="smkInfo"></div>
+  <div class="field"><label>Ulasan (wajib jika dikembalikan)</label><textarea id="smkUlasan" rows="3"></textarea></div>
+  <label class="ck" style="border:none;padding:2px 0 4px"><input type="checkbox" id="smkCop" checked>Sertakan cop rasmi saya</label>
+  <div class="macts"><button type="button" class="btn btn-danger" id="btnSmkBalik" onclick="hantarSemak('Kembalikan')">Kembalikan untuk Pembetulan</button><button type="button" class="btn btn-primary" id="btnSmkLulus" onclick="hantarSemak('Lulus')">Lulus & Tandatangan</button></div>
+</div></div>
 
 <!-- MODAL: PROFIL & TUKAR KATA LALUAN -->
 <div class="overlay hidden" id="profileModal"><div class="modal">
@@ -844,12 +966,14 @@ function refreshData() {
     DATA = d;
     $('notaText').value = d.nota || '';
     populateSelects(); renderAll();
+    if (!SURAT) loadSurat(true);
   }).withFailureHandler(e => { $('loading').classList.add('hidden'); alert('Ralat: ' + e.message); }).getDashboardData(CURRENT_USER.nama);
 }
 function switchTab(id) {
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active')); $(id).classList.add('active');
   document.querySelectorAll('#sideNav .nav-btn, #bNav button').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
   window.scrollTo(0, 0);
+  if (id === 'tab6') loadSurat(!!SURAT);
 }
 function syncAllPeg() {
   const all = Array.from(document.querySelectorAll('.chk-peg'));
@@ -1446,11 +1570,238 @@ function markAllNotif() {
   (DATA.notif || []).forEach(n => n.dibaca = true); updateBell(); openNotif();
   gs('markNotifRead', [CURRENT_USER.nama, 'all']);
 }
+/* ---------------- PAUTAN ---------------- */
+let PTN_FILTER = 'Semua';
+const tok = () => localStorage.getItem('enghub_token');
+const myCaw = () => normCaw(CURRENT_USER.cawangan);
+const isTadbir = () => isAdmin() || /pentadbiran/i.test(myCaw());
+const bolehUrusPtn = p => isAdmin() || p.cawangan === myCaw() || (p.cawangan === DATA.cawUmum && isTadbir()) || p.oleh === CURRENT_USER.nama;
+function cawPautanList() { return [DATA.cawUmum].concat(CAWANGAN.map(c => c.nama)); }
 function renderHub() {
-  const keys = Object.keys(DATA.subDashboard || {});
-  $('hubGrid').innerHTML = keys.length ? keys.map(k => '<div class="card"><div class="card-h"><h3>' + esc(normCaw(k)) + '</h3></div><div class="list">' +
-    DATA.subDashboard[k].dashboards.map(d => '<a class="item" href="' + esc(d.url) + '" target="_blank" style="text-decoration:none;color:inherit"><b>' + esc(d.label) + '</b><span>&rarr;</span></a>').join('') + '</div></div>').join('') : '<div class="card" style="grid-column:1/-1"><p class="muted" style="font-size:13px">Tiada pautan sub-dashboard lagi. Tambah pautan dalam tab <b>Dashboard</b> di Google Sheet.</p></div>';
+  const all = DATA.pautan || [], jenisL = DATA.jenisPautan || [];
+  const cawList = cawPautanList().filter(c => all.some(p => p.cawangan === c)).concat(Array.from(new Set(all.map(p => p.cawangan))).filter(c => cawPautanList().indexOf(c) < 0));
+  $('ptnFilter').innerHTML = ['Semua'].concat(cawList).map(c => '<button type="button" class="fc' + (PTN_FILTER === c ? ' on' : '') + '" onclick="PTN_FILTER=this.dataset.c;renderHub()" data-c="' + esc(c) + '">' + esc(c === 'Semua' ? 'Semua' : (cawKod(c) || c)) + '</button>').join('');
+  const show = cawList.filter(c => PTN_FILTER === 'Semua' || PTN_FILTER === c);
+  if (!all.length) { $('hubGrid').innerHTML = '<div class="card"><div class="empty">Tiada pautan lagi. Tekan <b>+ Tambah Pautan</b> untuk menambah pautan cawangan anda.</div></div>'; return; }
+  $('hubGrid').innerHTML = show.map(c => {
+    const ls = all.filter(p => p.cawangan === c);
+    const jenisAda = jenisL.filter(j => ls.some(p => p.jenis === j));
+    return '<div class="card ptn-caw ' + cawCls(c) + '"><div class="caw-h ' + cawCls(c) + '">' + esc(c) + '<small>' + ls.length + ' pautan</small></div>' +
+      jenisAda.map(j => {
+        const sub = ls.filter(p => p.jenis === j).sort((a, b) => (a.jenisLain || '').localeCompare(b.jenisLain || '') || a.nama.localeCompare(b.nama));
+        return '<div class="ptn-jenis">' + esc(j) + '</div><div class="ptn-grid">' + sub.map(p =>
+          '<div class="ptn ' + cawCls(c) + '"><a class="t" href="' + esc(p.url) + '" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><b title="' + esc(p.nama) + '">' + esc(p.nama) + '</b><small>' + esc([p.jenis === 'Lain-lain' ? p.jenisLain : '', p.catatan].filter(Boolean).join(' · ') || new URL(p.url, location.href).hostname) + '</small></a>' +
+          (bolehUrusPtn(p) ? '<button type="button" class="btn btn-sm btn-ico" title="Ubah" onclick="openPautan(\'' + esc(p.id) + '\')">' + ic('edit') + '</button>' : '') + '</div>').join('') + '</div>';
+      }).join('') + '</div>';
+  }).join('') || '<div class="card"><div class="empty">Tiada pautan untuk cawangan ini.</div></div>';
 }
+function openPautan(id) {
+  const p = id ? DATA.pautan.find(x => x.id === id) : null;
+  const opts = cawPautanList().filter(c => isAdmin() || c === myCaw() || (c === DATA.cawUmum && isTadbir()) || (p && c === p.cawangan));
+  $('ptnCaw').innerHTML = opts.map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
+  $('ptnJenis').innerHTML = (DATA.jenisPautan || []).map(j => '<option>' + esc(j) + '</option>').join('');
+  $('ptnId').value = p ? p.id : '';
+  $('ptnCaw').value = p ? p.cawangan : (opts.indexOf(myCaw()) > -1 ? myCaw() : opts[0]);
+  $('ptnJenis').value = p ? p.jenis : (DATA.jenisPautan || [])[0];
+  $('ptnLain').value = p ? p.jenisLain : ''; $('ptnNama').value = p ? p.nama : ''; $('ptnUrl').value = p ? p.url : ''; $('ptnCatatan').value = p ? p.catatan : '';
+  $('ptnLainBox').classList.toggle('hidden', $('ptnJenis').value !== 'Lain-lain');
+  $('ptnTitle').textContent = p ? 'Ubah Pautan' : 'Tambah Pautan';
+  $('btnDelPtn').classList.toggle('hidden', !p);
+  showModal('pautanModal');
+}
+function submitPautan() {
+  const d = { id: $('ptnId').value, cawangan: $('ptnCaw').value, jenis: $('ptnJenis').value, jenisLain: $('ptnLain').value.trim(), nama: $('ptnNama').value.trim(), url: $('ptnUrl').value.trim(), catatan: $('ptnCatatan').value.trim() };
+  if (!d.nama || !d.url) return alert('Isi nama dan pautan.');
+  gs('savePautan', [tok(), d], r => { DATA.pautan = r.pautan; closeModal('pautanModal'); renderHub(); showToast('Pautan disimpan'); }, $('btnSavePtn'));
+}
+function deletePautan() {
+  if (!confirm('Padam pautan ini?')) return;
+  gs('deletePautan', [tok(), $('ptnId').value], r => { DATA.pautan = r.pautan; closeModal('pautanModal'); renderHub(); showToast('Pautan dipadam'); }, $('btnDelPtn'));
+}
+
+/* ---------------- SURAT ---------------- */
+let SURAT = null, SURAT_SEG = 'masuk';
+const ST_SURAT = { 'Baharu': 'b-info', 'Diagihkan': 'b-purple', 'Dalam Tindakan': 'b-warn', 'Selesai': 'b-ok', 'Draf': 'b-muted', 'Menunggu Semakan': 'b-warn', 'Dikembalikan': 'b-danger', 'Diluluskan': 'b-ok' };
+const stBadge = st => '<span class="badge ' + (ST_SURAT[st] || 'b-muted') + '">' + esc(st) + '</span>';
+function loadSurat(senyap) {
+  if (!senyap) $('suratBody').innerHTML = '<div class="empty">Memuatkan...</div>';
+  google.script.run.withSuccessHandler(r => {
+    if (!r || !r.success) { $('suratBody').innerHTML = '<div class="empty">' + esc((r && r.message) || 'Gagal memuatkan surat.') + '</div>'; return; }
+    SURAT = r; $('btnDaftarMasuk').classList.toggle('hidden', !r.bolehDaftar); renderSurat();
+  }).withFailureHandler(e => { $('suratBody').innerHTML = '<div class="empty">Ralat: ' + esc(e.message || e) + '</div>'; }).getSurat(tok());
+}
+function suratSeg(s) { SURAT_SEG = s; document.querySelectorAll('#suratSeg button').forEach(b => b.classList.toggle('active', b.dataset.s === s)); renderSurat(); }
+function suratPerlu() {
+  if (!SURAT) return 0;
+  const me = CURRENT_USER.nama;
+  return SURAT.keluar.filter(k => k.penyemak === me && k.status === 'Menunggu Semakan').length +
+    SURAT.masuk.filter(m => (m.cawangan.indexOf(myCaw()) > -1 || m.pegawai.indexOf(me) > -1) && m.status === 'Diagihkan').length;
+}
+function renderSurat() {
+  if (!SURAT) return;
+  const n = suratPerlu(); $('suratBadge').textContent = n; $('suratBadge').classList.toggle('hidden', !n);
+  $('cntMasuk').textContent = '(' + SURAT.masuk.length + ')'; $('cntKeluar').textContent = '(' + SURAT.keluar.length + ')';
+  const me = CURRENT_USER.nama;
+  if (SURAT_SEG === 'masuk') {
+    $('suratBody').innerHTML = SURAT.masuk.length ? '<div class="list">' + SURAT.masuk.map(m =>
+      '<div class="item" style="cursor:pointer" onclick="openMasuk(\'' + esc(m.id) + '\')"><div class="item-l"><div class="item-t">' + esc(m.perkara) + ' ' + stBadge(m.status) + '</div>' +
+      '<div class="item-s"><span>' + esc(m.daripada) + '</span>' + (m.noRujukan ? '<span>' + esc(m.noRujukan) + '</span>' : '') + '<span>Terima: ' + fmtDate(m.tarikhTerima) + '</span>' + (m.tarikhAkhir ? '<span' + (m.status !== 'Selesai' && m.tarikhAkhir < todayStr() ? ' style="color:var(--danger);font-weight:700"' : '') + '>Tarikh akhir: ' + fmtDate(m.tarikhAkhir) + '</span>' : '') + '</div></div>' +
+      '<div style="display:flex;gap:4px;flex-wrap:wrap">' + m.cawangan.map(cawBadge).join('') + '</div></div>').join('') + '</div>'
+      : '<div class="empty">' + (SURAT.bolehDaftar ? 'Tiada surat masuk lagi. Tekan <b>+ Daftar Surat Masuk</b>.' : 'Tiada surat masuk untuk cawangan anda.') + '</div>';
+  } else if (SURAT_SEG === 'keluar') {
+    $('suratBody').innerHTML = SURAT.keluar.length ? '<div class="list">' + SURAT.keluar.map(k => {
+      const acts = [];
+      if (k.docUrl) acts.push('<a class="btn btn-sm" target="_blank" href="' + esc(k.docUrl) + '">' + (k.status === 'Diluluskan' ? 'Doc' : 'Draf') + '</a>');
+      if (k.pdfUrl) acts.push('<a class="btn btn-sm btn-primary" target="_blank" href="' + esc(k.pdfUrl) + '">PDF</a>');
+      if (k.lampiranUrl) acts.push('<a class="btn btn-sm" target="_blank" href="' + esc(k.lampiranUrl) + '">Lampiran</a>');
+      if (k.penyemak === me && k.status === 'Menunggu Semakan') acts.push('<button type="button" class="btn btn-sm btn-primary" onclick="openSemak(\'' + esc(k.id) + '\')">Semak</button>');
+      if ((k.penyedia === me || isAdmin()) && k.status !== 'Diluluskan') acts.push('<button type="button" class="btn btn-sm btn-ico" title="Ubah" onclick="openKeluar(\'' + esc(k.id) + '\')">' + ic('edit') + '</button>');
+      return '<div class="item"><div class="item-l"><div class="item-t">' + esc(k.perkara) + ' ' + stBadge(k.status) + '</div>' +
+        '<div class="item-s"><span>Kepada: ' + esc(String(k.penerima).split('\n')[0]) + '</span><span>Penyedia: ' + esc(shortName(k.penyedia)) + '</span>' + (k.penyemak ? '<span>Penyemak: ' + esc(shortName(k.penyemak)) + '</span>' : '') + (k.noRujukan ? '<span>' + esc(k.noRujukan) + '</span>' : '') + '</div>' +
+        (k.ulasan ? '<div class="item-s" style="color:' + (k.status === 'Dikembalikan' ? 'var(--danger)' : 'var(--txt-2)') + '">Ulasan: ' + esc(k.ulasan) + '</div>' : '') + '</div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' + cawBadge(k.cawangan) + acts.join('') + '</div></div>';
+    }).join('') + '</div>' : '<div class="empty">Tiada surat keluar lagi. Tekan <b>+ Surat Keluar</b> untuk menyediakan surat dalam format rasmi.</div>';
+  } else renderTtd();
+}
+function bacaFail(input, maxMB) {
+  const f = input.files && input.files[0]; if (!f) return Promise.resolve(null);
+  if (f.size > (maxMB || 15) * 1048576) { alert('Fail terlalu besar (had ' + (maxMB || 15) + ' MB).'); return Promise.reject('besar'); }
+  return new Promise(res => { const r = new FileReader(); r.onload = () => res({ data: String(r.result).split(',')[1], mime: f.type || 'application/octet-stream', nama: f.name }); r.readAsDataURL(f); });
+}
+// Surat masuk
+function openMasuk(id) {
+  const m = id ? SURAT.masuk.find(x => x.id === id) : null, edit = SURAT.bolehDaftar;
+  $('smId').value = m ? m.id : '';
+  $('smTitle').textContent = m ? 'Surat Masuk' : 'Daftar Surat Masuk';
+  $('smEdit').classList.toggle('hidden', !edit);
+  if (edit) {
+    $('smRuj').value = m ? m.noRujukan : ''; $('smTSurat').value = m ? m.tarikhSurat : ''; $('smTTerima').value = m ? m.tarikhTerima : todayStr();
+    $('smDari').value = m ? m.daripada : ''; $('smPerkara').value = m ? m.perkara : ''; $('smArahan').value = m ? m.arahanKJ : ''; $('smAkhir').value = m ? m.tarikhAkhir : '';
+    $('smFail').value = ''; $('smFailLink').classList.toggle('hidden', !(m && m.failUrl)); if (m && m.failUrl) { $('smFailLink').href = m.failUrl; $('smFailLink').textContent = 'Lihat salinan sedia ada'; }
+    $('smCaw').innerHTML = CAWANGAN.map(c => '<label class="' + cawCls(c.nama) + '"><input type="checkbox" value="' + esc(c.nama) + '"' + (m && m.cawangan.indexOf(c.nama) > -1 ? ' checked' : '') + '>' + esc(c.kod) + '</label>').join('');
+    $('smPeg').innerHTML = DATA.pegawai.map(p => '<option value="' + esc(p.nama) + '"' + (m && m.pegawai.indexOf(p.nama) > -1 ? ' selected' : '') + '>' + esc(p.nama) + ' (' + esc(cawKod(p.cawangan)) + ')</option>').join('');
+  }
+  let v = '';
+  if (m) {
+    v = '<div class="sr-meta"><b>Perkara</b><span>' + esc(m.perkara) + '</span><b>Daripada</b><span>' + esc(m.daripada) + '</span>' + (m.noRujukan ? '<b>No. Rujukan</b><span>' + esc(m.noRujukan) + '</span>' : '') +
+      '<b>Tarikh terima</b><span>' + fmtDate(m.tarikhTerima) + '</span>' + (m.arahanKJ ? '<b>Arahan KJ</b><span>' + esc(m.arahanKJ) + '</span>' : '') +
+      '<b>Untuk tindakan</b><span>' + (m.cawangan.map(cawBadge).join(' ') || '-') + (m.pegawai.length ? '<br>' + esc(m.pegawai.join(', ')) : '') + '</span>' + (m.tarikhAkhir ? '<b>Tarikh akhir</b><span>' + fmtDate(m.tarikhAkhir) + '</span>' : '') +
+      (m.failUrl ? '<b>Salinan</b><span><a target="_blank" href="' + esc(m.failUrl) + '">Buka surat</a></span>' : '') + '<b>Didaftar oleh</b><span>' + esc(m.didaftarOleh) + '</span></div>';
+    const bolehTindak = m.cawangan.indexOf(myCaw()) > -1 || m.pegawai.indexOf(CURRENT_USER.nama) > -1 || edit;
+    if (bolehTindak) v += '<div class="row"><div class="field"><label>Status tindakan</label><select id="smStatus">' + ['Diagihkan', 'Dalam Tindakan', 'Selesai'].map(s => '<option' + (m.status === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></div></div><div class="field"><label>Maklum balas / tindakan diambil</label><textarea id="smMaklum" rows="2">' + esc(m.maklumBalas) + '</textarea></div>';
+    else if (m.maklumBalas) v += '<p style="font-size:13px"><b>Maklum balas:</b> ' + esc(m.maklumBalas) + '</p>';
+    if (edit) v += '<hr style="border:none;border-top:1px solid var(--border);margin:6px 0 12px"><p class="muted" style="font-size:12px;margin-bottom:8px">Ubah maklumat / agihan:</p>';
+  }
+  $('smView').innerHTML = v;
+  if (m && edit) $('smView').after($('smEdit'));
+  const acts = [];
+  if (m && edit) acts.push('<button type="button" class="btn btn-danger" onclick="deleteMasuk()">Padam</button>');
+  acts.push('<button type="button" class="btn" onclick="closeModal(\'masukModal\')">Tutup</button>');
+  if (m && $('smView').querySelector('#smStatus')) acts.push('<button type="button" class="btn" id="btnSmStatus" onclick="simpanTindakan()">Simpan Status</button>');
+  if (edit) acts.push('<button type="button" class="btn btn-primary" id="btnSaveSm" onclick="submitMasuk()">' + (m ? 'Simpan & Agih' : 'Daftar & Agih') + '</button>');
+  $('smActs').innerHTML = acts.join('');
+  showModal('masukModal');
+}
+function submitMasuk() {
+  const d = { id: $('smId').value, noRujukan: $('smRuj').value.trim(), tarikhSurat: $('smTSurat').value, tarikhTerima: $('smTTerima').value, daripada: $('smDari').value.trim(), perkara: $('smPerkara').value.trim(),
+    arahanKJ: $('smArahan').value.trim(), cawangan: Array.from(document.querySelectorAll('#smCaw input:checked')).map(i => i.value), pegawai: Array.from($('smPeg').selectedOptions).map(o => o.value), tarikhAkhir: $('smAkhir').value, emel: $('smEmel').checked };
+  if (!d.daripada || !d.perkara) return alert('Isi pengirim dan perkara.');
+  bacaFail($('smFail')).then(f => gs('saveSuratMasuk', [tok(), d, f], () => { closeModal('masukModal'); showToast('Surat masuk disimpan'); loadSurat(true); }, $('btnSaveSm'))).catch(() => {});
+}
+function simpanTindakan() {
+  gs('kemaskiniSuratMasuk', [tok(), $('smId').value, $('smStatus').value, $('smMaklum').value.trim()], () => { closeModal('masukModal'); showToast('Status dikemas kini'); loadSurat(true); }, $('btnSmStatus'));
+}
+function deleteMasuk() { if (confirm('Padam surat masuk ini?')) gs('deleteSuratMasuk', [tok(), $('smId').value], () => { closeModal('masukModal'); loadSurat(true); }); }
+// Surat keluar
+function penyemakOpts(sel) {
+  const caw = myCaw(), L = (SURAT && SURAT.penyemak) || [];
+  const urut = L.filter(p => p.cawangan === caw && !/jurutera/i.test(p.peranan)).concat(L.filter(p => /jurutera/i.test(p.peranan)), L.filter(p => p.cawangan !== caw && !/jurutera/i.test(p.peranan)));
+  return '<option value="">- pilih -</option>' + urut.map(p => '<option value="' + esc(p.nama) + '"' + (p.nama === sel ? ' selected' : '') + '>' + esc(p.nama) + ' (' + esc(/jurutera/i.test(p.peranan) ? 'KJ' : 'KC ' + (cawKod(p.cawangan) || '')) + ')' + (p.adaTtd ? '' : ' - tiada tandatangan') + '</option>').join('');
+}
+function openKeluar(id) {
+  if (!SURAT) return loadSurat();
+  const k = id ? SURAT.keluar.find(x => x.id === id) : null;
+  $('skId').value = k ? k.id : ''; $('skTitle').textContent = k ? 'Ubah Surat Keluar' : 'Surat Keluar Baharu';
+  $('skRuj').value = k ? k.noRujukan : ''; $('skTarikh').value = k ? k.tarikh : todayStr(); $('skPenerima').value = k ? k.penerima : ''; $('skAlamat').value = k ? k.alamat : '';
+  $('skUp').value = k ? k.up : ''; $('skSalam').value = k ? k.salam : 'Tuan/Puan,'; $('skPerkara').value = k ? k.perkara : ''; $('skIsi').value = k ? k.isi : ''; $('skSk').value = k ? k.sk : '';
+  $('skPenyemak').innerHTML = penyemakOpts(k ? k.penyemak : ''); $('skLampiran').value = ''; $('skEmel').checked = k ? k.emel || !k.dihantar : true;
+  $('skLampiranLink').classList.toggle('hidden', !(k && k.lampiranUrl)); if (k && k.lampiranUrl) { $('skLampiranLink').href = k.lampiranUrl; $('skLampiranLink').textContent = 'Lampiran sedia ada'; }
+  $('btnDelSk').classList.toggle('hidden', !k);
+  if (SURAT_SEG !== 'keluar') suratSeg('keluar');
+  showModal('keluarModal');
+}
+function submitKeluar(hantar) {
+  const d = { id: $('skId').value, noRujukan: $('skRuj').value.trim(), tarikh: $('skTarikh').value, penerima: $('skPenerima').value.trim(), alamat: $('skAlamat').value.trim(), up: $('skUp').value.trim(),
+    salam: $('skSalam').value, perkara: $('skPerkara').value.trim(), isi: $('skIsi').value.trim(), sk: $('skSk').value.trim(), penyemak: $('skPenyemak').value };
+  if (!d.penerima || !d.perkara) return alert('Isi penerima dan perkara.');
+  if (hantar && !d.penyemak) return alert('Pilih penyemak (Ketua Cawangan atau Ketua Jurutera).');
+  const btn = hantar ? $('btnHantarSk') : $('btnSaveSk'), emel = $('skEmel').checked;
+  bacaFail($('skLampiran')).then(f => gs('saveSuratKeluar', [tok(), d, f], r => {
+    if (!hantar) { closeModal('keluarModal'); showToast('Draf disimpan'); loadSurat(true); if (r.docUrl) window.open(r.docUrl, '_blank'); return; }
+    gs('hantarSemakan', [tok(), r.id, d.penyemak, emel], () => { closeModal('keluarModal'); showToast('Dihantar kepada ' + shortName(d.penyemak) + ' untuk semakan'); loadSurat(true); }, btn);
+  }, btn)).catch(() => {});
+}
+function deleteKeluar() { if (confirm('Padam surat keluar ini?')) gs('deleteSuratKeluar', [tok(), $('skId').value], () => { closeModal('keluarModal'); loadSurat(true); }, $('btnDelSk')); }
+function openSemak(id) {
+  const k = SURAT.keluar.find(x => x.id === id); if (!k) return;
+  $('smkId').value = id; $('smkUlasan').value = '';
+  $('smkCop').checked = true; $('smkCop').parentElement.classList.toggle('hidden', !SURAT.saya.lakaranCop);
+  $('smkInfo').innerHTML = '<div class="sr-meta"><b>Perkara</b><span>' + esc(k.perkara) + '</span><b>Kepada</b><span>' + esc(k.penerima).replace(/\n/g, '<br>') + '</span><b>Penyedia</b><span>' + esc(k.penyedia) + '</span>' +
+    '<b>Draf</b><span><a target="_blank" href="' + esc(k.docUrl) + '">Buka draf surat (Google Docs)</a>' + (k.lampiranUrl ? ' · <a target="_blank" href="' + esc(k.lampiranUrl) + '">Lampiran</a>' : '') + '</span></div>' +
+    (SURAT.saya.lakaranTtd ? '' : '<p style="color:var(--danger);font-size:12.5px;font-weight:700;margin-bottom:10px">Anda belum memuat naik tandatangan. Buka tab Tandatangan & Cop dahulu sebelum meluluskan.</p>');
+  showModal('semakModal');
+}
+function hantarSemak(kep) {
+  const u = $('smkUlasan').value.trim();
+  if (kep === 'Kembalikan' && !u) return alert('Nyatakan ulasan pembetulan.');
+  if (kep === 'Lulus' && !confirm('Luluskan dan tandatangani surat ini? Tandatangan' + ($('smkCop').checked ? ' dan cop' : '') + ' anda akan dimasukkan ke dalam surat.')) return;
+  gs('semakSurat', [tok(), $('smkId').value, kep, u, $('smkCop').checked], r => {
+    closeModal('semakModal'); showToast(kep === 'Lulus' ? 'Surat diluluskan dan ditandatangani' : 'Surat dikembalikan kepada penyedia'); loadSurat(true);
+    if (r.pdfUrl) window.open(r.pdfUrl, '_blank');
+  }, kep === 'Lulus' ? $('btnSmkLulus') : $('btnSmkBalik'));
+}
+// Tandatangan & cop
+let TTD_UNTUK = '';
+function renderTtd() {
+  const s = SURAT.saya, admin = SURAT.admin;
+  const kotak = (jenis, label, lak) => '<div class="card" style="margin:0"><div class="card-h"><h3>' + label + '</h3></div><div class="ttd-prev">' + (lak ? '<img src="' + esc(lak) + '" alt="">' : '<span class="muted" style="font-size:12px">Belum dimuat naik</span>') + '</div>' +
+    '<div style="display:flex;gap:6px"><label class="btn btn-sm" style="flex:1;text-align:center;cursor:pointer">Muat naik<input type="file" accept="image/png,image/jpeg" class="hidden" onchange="muatTtd(\'' + jenis + '\', this)"></label>' + (lak ? '<button type="button" class="btn btn-sm btn-danger" onclick="buangTtd(\'' + jenis + '\')">Buang</button>' : '') + '</div></div>';
+  const untuk = TTD_UNTUK && TTD_UNTUK !== CURRENT_USER.nama;
+  let h = '<p class="muted" style="font-size:12.5px;margin-bottom:12px">Tandatangan dan cop digunakan secara automatik apabila anda meluluskan surat keluar. Gunakan gambar PNG berlatar putih atau lutsinar.</p>';
+  if (admin) h += '<div class="field" style="max-width:420px"><label>Pentadbir: urus tandatangan bagi pihak</label><select onchange="TTD_UNTUK=this.value;muatLakaranUntuk()"><option value="">Saya sendiri</option>' + SURAT.penyemak.filter(p => p.nama !== CURRENT_USER.nama).map(p => '<option value="' + esc(p.nama) + '"' + (TTD_UNTUK === p.nama ? ' selected' : '') + '>' + esc(p.nama) + '</option>').join('') + '</select></div>';
+  const L = untuk ? (SURAT.untuk || {}) : { ttd: s.lakaranTtd, cop: s.lakaranCop };
+  h += '<div class="ttd-box">' + kotak('ttd', 'Tandatangan' + (untuk ? ' - ' + shortName(TTD_UNTUK) : ' saya'), L.ttd) + kotak('cop', 'Cop rasmi' + (untuk ? ' - ' + shortName(TTD_UNTUK) : ' saya'), L.cop) + '</div>';
+  h += '<div style="margin-top:16px"><div class="card-h"><h3>Status penyemak</h3></div><div class="list">' + SURAT.penyemak.map(p => '<div class="item"><div class="item-l"><div class="item-t">' + esc(p.nama) + ' ' + cawBadge(p.cawangan) + '</div><div class="item-s">' + esc(p.peranan) + '</div></div><div style="display:flex;gap:6px">' + '<span class="badge ' + (p.adaTtd ? 'b-ok' : 'b-danger') + '">Tandatangan</span><span class="badge ' + (p.adaCop ? 'b-ok' : 'b-muted') + '">Cop</span></div></div>').join('') + '</div></div>';
+  if (admin) h += '<div style="margin-top:16px"><div class="card-h"><h3>Kepala surat rasmi</h3></div><div class="field"><textarea id="kepalaSurat" rows="5">' + esc(SURAT.tetapan.kepala) + '</textarea></div>' +
+    '<div class="field"><label>Logo (pilihan)' + (SURAT.tetapan.lakaranLogo ? ' <img src="' + esc(SURAT.tetapan.lakaranLogo) + '" style="height:28px;vertical-align:middle">' : '') + '</label><input type="file" id="logoSurat" accept="image/png,image/jpeg"></div><button type="button" class="btn btn-primary" id="btnKepala" onclick="simpanKepala()">Simpan kepala surat</button></div>';
+  $('suratBody').innerHTML = h;
+}
+function muatLakaranUntuk() {
+  if (!TTD_UNTUK) { SURAT.untuk = null; renderTtd(); return; }
+  gs('lakaranTtdCop', [tok(), TTD_UNTUK], r => { SURAT.untuk = r; renderTtd(); });
+}
+// Kecilkan gambar dalam pelayar: fail penuh (maks 900px) + lakaran kecil untuk paparan.
+function sediakanImej(file) {
+  return new Promise((res, rej) => {
+    if (!file) return rej('tiada'); if (!/image\/(png|jpeg)/.test(file.type)) { alert('Gunakan gambar PNG atau JPEG.'); return rej('jenis'); }
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const lukis = mx => { const k = Math.min(1, mx / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/png'); };
+      const besar = lukis(900); let lak = lukis(240); if (lak.length > 44000) lak = lukis(160);
+      URL.revokeObjectURL(url); res({ data: besar.split(',')[1], mime: 'image/png', lakaran: lak });
+    };
+    img.onerror = () => rej('rosak'); img.src = url;
+  });
+}
+function muatTtd(jenis, input) {
+  sediakanImej(input.files[0]).then(d => gs('uploadTtdCop', [tok(), jenis, d, TTD_UNTUK || ''], () => { showToast('Disimpan'); if (TTD_UNTUK) muatLakaranUntuk(); loadSurat(true); })).catch(() => {});
+}
+function buangTtd(jenis) { if (confirm('Buang gambar ini?')) gs('uploadTtdCop', [tok(), jenis, null, TTD_UNTUK || ''], () => { if (TTD_UNTUK) muatLakaranUntuk(); loadSurat(true); }); }
+function simpanKepala() {
+  const f = $('logoSurat').files[0];
+  (f ? sediakanImej(f) : Promise.resolve(null)).then(logo => gs('saveKepalaSurat', [tok(), $('kepalaSurat').value, logo], () => { showToast('Kepala surat disimpan'); loadSurat(true); }, $('btnKepala'))).catch(() => {});
+}
+
 function dlCSV(filename, rows) {
   const csv = rows.map(r => r.map(v => '"' + String(v || '').replace(/"/g, '""') + '"').join(',')).join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' })); a.download = filename; a.click();
