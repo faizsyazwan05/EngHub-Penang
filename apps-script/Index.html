@@ -238,7 +238,9 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 .lg-gbtn{width:100%;min-height:46px;display:flex;align-items:center;justify-content:center;gap:10px}
 .lg-gbtn svg{background:#fff;border-radius:50%;padding:2px;width:22px;height:22px;flex:none}
 .lg-err{color:var(--danger);font-size:12.5px;font-weight:700;min-height:18px;margin:12px 0 0}
-.lg-help{font-size:11.5px;margin-top:14px}
+.lg-or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;margin:18px 0}
+.lg-or:before,.lg-or:after{content:'';flex:1;height:1px;background:var(--border)}
+.pw-out{font:700 18px/1.3 ui-monospace,Consolas,monospace;letter-spacing:.06em;background:var(--brand-soft);border:1px dashed var(--brand);border-radius:10px;padding:10px 12px;margin:10px 0;user-select:all;word-break:break-all}
 @media(max-width:860px){.lg{grid-template-columns:1fr;grid-template-rows:auto 1fr}.lg-brand{padding:28px 24px;gap:14px}.lg-brand h1{font-size:40px}.lg-brand ul,.lg-foot{display:none}.lg-logo{width:56px;height:56px;margin-bottom:12px}}
 </style>
 </head>
@@ -287,13 +289,18 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
   <div class="lg-form">
     <div class="lg-card">
       <h2>Log masuk</h2>
-      <p class="muted" style="margin:4px 0 20px;font-size:13px">Gunakan akaun Google MOH anda (@moh.gov.my). Tiada kata laluan berasingan.</p>
+      <p class="muted" style="margin:4px 0 20px;font-size:13px">Gunakan akaun Google MOH anda. Pegawai tanpa akaun Google: log masuk dengan e-mel dan kata laluan yang diberi oleh pentadbir.</p>
       <button type="button" class="btn btn-primary lg-gbtn" id="btnLogin" onclick="handleLogin()">
         <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
         <span>Log masuk dengan akaun Google MOH</span>
       </button>
+      <div class="lg-or">atau dengan kata laluan</div>
+      <form id="pwForm" autocomplete="on">
+        <div class="field"><label for="loginId">E-mel</label><input type="email" id="loginId" placeholder="nama@moh.gov.my" autocomplete="username" required></div>
+        <div class="field"><label for="loginPw">Kata laluan</label><input type="password" id="loginPw" autocomplete="current-password" required></div>
+        <button type="submit" class="btn" id="btnPwLogin" style="width:100%;min-height:42px">Log masuk</button>
+      </form>
       <p id="loginMsg" class="lg-err"></p>
-      <p class="muted lg-help">Jika akaun tidak dapat dikenal pasti, buka EngHub dalam pelayar yang log masuk dengan akaun MOH sebagai akaun utama.</p>
     </div>
   </div>
 </div>
@@ -510,9 +517,23 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
   <h3>Akaun Saya</h3>
   <p style="font-weight:800;font-size:15px" id="prName"></p>
   <p class="muted" style="font-size:12.5px;margin-bottom:16px" id="prMeta"></p>
-  <p class="muted" style="font-size:12px;margin-bottom:14px">Anda log masuk melalui akaun Google MOH. Tiada kata laluan untuk ditukar.</p>
+  <hr style="border:none;border-top:1px solid var(--border);margin-bottom:14px">
+  <h4 style="font-size:13px;margin-bottom:6px" id="pwTajuk">Tukar Kata Laluan</h4>
+  <p class="muted" style="font-size:12px;margin-bottom:10px" id="pwNota"></p>
+  <div class="field" id="pwOldWrap"><label>Kata Laluan Semasa</label><input type="password" id="pwOld" autocomplete="current-password"></div>
+  <div class="field"><label>Kata Laluan Baharu (sekurang-kurangnya 8 aksara)</label><input type="password" id="pwNew" autocomplete="new-password"></div>
+  <div class="field"><label>Ulang Kata Laluan Baharu</label><input type="password" id="pwNew2" autocomplete="new-password"></div>
+  <div id="adminPwBox" class="hidden">
+    <hr style="border:none;border-top:1px solid var(--border);margin:6px 0 14px">
+    <h4 style="font-size:13px;margin-bottom:6px">Pentadbir: Jana Kata Laluan Sementara</h4>
+    <p class="muted" style="font-size:12px;margin-bottom:10px">Kata laluan baharu dipaparkan sekali sahaja. Serahkan kepada pegawai dan minta mereka tukar selepas log masuk.</p>
+    <div class="field"><label>Pegawai</label><select id="janaPegawai"></select></div>
+    <div id="janaHasil" class="hidden"></div>
+    <button type="button" class="btn" id="btnJana" onclick="janaPw()" style="width:100%">Jana kata laluan sementara</button>
+  </div>
   <div class="macts">
     <button type="button" class="btn btn-danger" onclick="handleLogout()">Log Keluar</button>
+    <button type="button" class="btn btn-primary" id="btnPw" onclick="submitPassword()">Simpan Kata Laluan</button>
   </div>
 </div></div>
 
@@ -748,27 +769,50 @@ window.addEventListener('load', () => {
   applyTheme(localStorage.getItem('enghub-theme') === 'dark' ? 'dark' : 'light');
   // Isyarat kepada pelancar PWA (github.io) bahawa sistem sudah dimuatkan.
   try { if (window.top !== window.self) window.top.postMessage({ enghub: 'sedia' }, '*'); } catch (e) {}
-  localStorage.removeItem('enghub_user'); // sesi lama (kata laluan) tidak lagi digunakan
-  // Log masuk automatik dengan akaun Google, kecuali pengguna baru sahaja log keluar.
-  if (sessionStorage.getItem('enghub_keluar') !== '1') handleLogin();
+  localStorage.removeItem('enghub_user'); // format sesi lama (tanpa token) tidak lagi digunakan
+  $('pwForm').addEventListener('submit', e => { e.preventDefault(); handlePwLogin(); });
+  // 1) Sambung sesi tersimpan; 2) jika tiada, cuba akaun Google secara senyap.
+  const tok = localStorage.getItem('enghub_token');
+  const cubaGoogle = () => { if (sessionStorage.getItem('enghub_keluar') !== '1') handleLogin(true); };
+  if (tok) {
+    google.script.run.withSuccessHandler(r => {
+      if (r && r.success) { CURRENT_USER = r.user; startApp(); } else { localStorage.removeItem('enghub_token'); cubaGoogle(); }
+    }).withFailureHandler(() => cubaGoogle()).sambungSesi(tok);
+  } else cubaGoogle();
 });
+function masukOk(r) {
+  sessionStorage.removeItem('enghub_keluar');
+  localStorage.setItem('enghub_token', r.token);
+  $('loginPw').value = ''; CURRENT_USER = r.user; startApp();
+}
+function handlePwLogin() {
+  const id = $('loginId').value.trim(), pw = $('loginPw').value, b = $('btnPwLogin'), msg = $('loginMsg');
+  if (!id || !pw) { msg.textContent = 'Isi e-mel dan kata laluan.'; return; }
+  b.disabled = true; b.textContent = 'Menyemak...'; msg.textContent = '';
+  google.script.run.withSuccessHandler(r => {
+    b.disabled = false; b.textContent = 'Log masuk';
+    if (!r || !r.success) { msg.textContent = (r && r.message) || 'Log masuk gagal.'; return; }
+    masukOk(r);
+  }).withFailureHandler(e => { b.disabled = false; b.textContent = 'Log masuk'; msg.textContent = 'Ralat: ' + (e.message || e); }).loginUser(id, pw);
+}
 // Log masuk dengan akaun Google MOH: pelayan kenal pasti e-mel daripada sesi Google.
-function handleLogin() {
+function handleLogin(senyap) {
   const btn = $('btnLogin'), lbl = btn.querySelector('span'), msg = $('loginMsg');
   btn.disabled = true; lbl.textContent = 'Menyemak akaun Google...'; msg.textContent = '';
   const siap = () => { btn.disabled = false; lbl.textContent = 'Log masuk dengan akaun Google MOH'; };
   google.script.run.withSuccessHandler(r => {
     siap();
-    if (!r || !r.success) { msg.textContent = (r && r.message) || 'Log masuk gagal.'; return; }
-    sessionStorage.removeItem('enghub_keluar');
-    CURRENT_USER = r.user; startApp();
-  }).withFailureHandler(e => { siap(); msg.textContent = 'Ralat: ' + (e.message || e); }).loginGoogle();
+    if (r && r.kod === 'BELUM_AKTIF') { btn.classList.add('hidden'); document.querySelector('.lg-or').classList.add('hidden'); return; }
+    if (!r || !r.success) { if (!senyap || (r && r.kod === 'TIDAK_BERDAFTAR')) msg.textContent = (r && r.message) || 'Log masuk gagal.'; return; }
+    masukOk(r);
+  }).withFailureHandler(e => { siap(); if (!senyap) msg.textContent = 'Ralat: ' + (e.message || e); }).loginGoogle();
 }
 function confirmLogout() {
   if (confirm('Log keluar dari EngHub Penang?')) handleLogout();
 }
 function handleLogout() {
-  sessionStorage.setItem('enghub_keluar', '1'); CURRENT_USER = null; DATA = null;
+  const tok = localStorage.getItem('enghub_token'); if (tok) google.script.run.logoutSesi(tok);
+  localStorage.removeItem('enghub_token'); sessionStorage.setItem('enghub_keluar', '1'); CURRENT_USER = null; DATA = null;
   closeModal('profileModal'); $('appRoot').classList.add('hidden'); $('loginOverlay').classList.remove('hidden');
 }
 function startApp() {
@@ -780,6 +824,7 @@ function startApp() {
   $('mvStatus').innerHTML = '<option value="AUTO">Ikut planner (automatik)</option>' + STATUS_LIST.filter(s => s !== 'Belum Dikemaskini').map(s => '<option>' + s + '</option>').join('');
   tickClock(); if (clockTimer) clearInterval(clockTimer); clockTimer = setInterval(tickClock, 1000);
   refreshData();
+  if (CURRENT_USER.mestiTukar) setTimeout(() => { if (CURRENT_USER) openProfile(); }, 1200);
 }
 function tickClock() {
   const n = new Date();
@@ -1361,7 +1406,33 @@ function deletePeng(id) {
 }
 function openProfile() {
   $('prName').textContent = CURRENT_USER.nama; $('prMeta').textContent = CURRENT_USER.jawatan + ' · ' + normCaw(CURRENT_USER.cawangan) + ' (' + CURRENT_USER.email + ')';
+  const ada = !!CURRENT_USER.adaKataLaluan;
+  $('pwTajuk').textContent = ada ? 'Tukar Kata Laluan' : 'Tetapkan Kata Laluan';
+  $('pwNota').textContent = CURRENT_USER.mestiTukar ? 'Anda masih menggunakan kata laluan lalai. Sila tukar sekarang.' : ada ? '' : 'Anda belum ada kata laluan. Tetapkan satu jika mahu log masuk tanpa akaun Google.';
+  $('pwNota').style.color = CURRENT_USER.mestiTukar ? 'var(--danger)' : '';
+  $('pwOldWrap').classList.toggle('hidden', !ada);
+  ['pwOld', 'pwNew', 'pwNew2'].forEach(i => $(i).value = '');
+  $('adminPwBox').classList.toggle('hidden', !isAdmin());
+  if (isAdmin() && DATA) {
+    $('janaPegawai').innerHTML = DATA.pegawai.filter(p => p.nama !== CURRENT_USER.nama).map(p => '<option value="' + esc(p.nama) + '">' + esc(p.nama) + (p.email ? '' : ' (tiada e-mel)') + '</option>').join('');
+    $('janaHasil').classList.add('hidden'); $('janaHasil').innerHTML = '';
+  }
   showModal('profileModal');
+}
+function submitPassword() {
+  if ($('pwNew').value !== $('pwNew2').value) return alert('Kata laluan baharu tidak sepadan.');
+  gs('changePassword', [localStorage.getItem('enghub_token'), $('pwOld').value, $('pwNew').value], r => {
+    CURRENT_USER.adaKataLaluan = true; CURRENT_USER.mestiTukar = false; closeModal('profileModal'); showToast(r.message);
+  }, $('btnPw'));
+}
+function janaPw() {
+  const nama = $('janaPegawai').value; if (!nama) return;
+  if (!confirm('Jana kata laluan sementara baharu untuk ' + nama + '? Kata laluan lama pegawai ini tidak boleh digunakan lagi.')) return;
+  gs('janaKataLaluan', [localStorage.getItem('enghub_token'), nama], r => {
+    const h = $('janaHasil');
+    h.innerHTML = '<p style="font-size:12.5px;margin-top:4px"><b>' + esc(nama) + '</b><br>E-mel: ' + esc(r.emel) + '</p><div class="pw-out">' + esc(r.kataLaluan) + '</div>';
+    h.classList.remove('hidden');
+  }, $('btnJana'));
 }
 function updateBell() {
   const n = (DATA.notif || []).filter(x => !x.dibaca).length;

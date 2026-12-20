@@ -948,30 +948,126 @@ function setupTriggers() {
 }
 
 /* ------------------------------------------------------------------ */
-/* LOG MASUK DENGAN AKAUN GOOGLE MOH (seperti PANTAU & SEMAK)          */
+/* LOG MASUK (seperti SEMAK): akaun Google MOH, atau e-mel + kata laluan */
 /* ------------------------------------------------------------------ */
-// Identiti diambil terus daripada akaun Google yang sedang log masuk. Web app
-// dijalankan sebagai pemilik dan dibuka kepada "Anyone", jadi Google hanya
-// mendedahkan e-mel pengguna dalam domain yang sama (@moh.gov.my).
+// Kata laluan disimpan sebagai hash bergaram dalam lajur "Kata Laluan":  h1$<garam>$<hash>
+// Kata laluan lalai lama (123456) masih diterima buat sementara, tetapi pengguna diminta
+// menukarnya sebaik log masuk. Pentadbir juga boleh jana kata laluan sementara.
+const PW_LALAI_LAMA = '123456';
+const PW_ROUNDS = 400, CUBAAN_MAKS = 5, KUNCI_MINIT = 15, SESI_HARI = 30;
+
+function _hashPw_(pass, salt) {
+  let v = salt + '|' + pass;
+  for (let i = 0; i < PW_ROUNDS; i++) {
+    v = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, v + salt, Utilities.Charset.UTF_8));
+  }
+  return v;
+}
+function _simpanPw_(pass) { const salt = Utilities.getUuid(); return 'h1$' + salt + '$' + _hashPw_(String(pass), salt); }
+function _semakPw_(stored, pass) {
+  stored = String(stored || ''); pass = String(pass || '');
+  if (!stored || !pass) return false;
+  if (stored.indexOf('h1$') === 0) { const b = stored.split('$'); return _hashPw_(pass, b[1]) === b[2]; }
+  return stored === pass; // kata laluan lama dalam teks biasa
+}
+function _tempPw_() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid());
+  let out = ''; for (let i = 0; i < 10; i++) out += chars.charAt((bytes[i] + 128) % chars.length);
+  return out;
+}
+function _cariPegawaiEmel_(emel) {
+  emel = String(emel || '').toLowerCase().trim(); if (!emel) return null;
+  const sh = _sheet_(SHEETS.PEGAWAI); if (!sh) return null;
+  return _table_(sh).rows.find(p => String(p.email || p.emel || '').toLowerCase().trim() === emel) || null;
+}
+function _userObj_(f, emel) {
+  return {
+    id: f.id || emel, nama: _validNama_(f.nama || f.name), email: emel,
+    peranan: f.peranan || f.jawatan || 'Pegawai',
+    jawatan: f.jawatan || '', cawangan: _normCaw_(f.cawangan || f.unit || ''),
+    adaKataLaluan: !!String(f.katalaluan || ''),
+    mestiTukar: String(f.katalaluan || '') === PW_LALAI_LAMA
+  };
+}
+const _isAdminPeranan_ = r => /admin|ketua jurutera/i.test(String(r || ''));
+
+// Sesi ringkas: token rawak disimpan dalam Script Properties (luput selepas SESI_HARI).
+function _keluarkanToken_(emel) {
+  const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  const props = PropertiesService.getScriptProperties(), now = Date.now();
+  const all = props.getProperties();
+  Object.keys(all).forEach(k => { if (k.indexOf('s_') === 0) { try { if (JSON.parse(all[k]).exp < now) props.deleteProperty(k); } catch (e) { props.deleteProperty(k); } } });
+  props.setProperty('s_' + token, JSON.stringify({ emel: emel, exp: now + SESI_HARI * 86400000 }));
+  return token;
+}
+function _sesi_(token) {
+  if (!token) return null;
+  const props = PropertiesService.getScriptProperties(), raw = props.getProperty('s_' + token);
+  if (!raw) return null;
+  const s = JSON.parse(raw);
+  if (s.exp < Date.now()) { props.deleteProperty('s_' + token); return null; }
+  const f = _cariPegawaiEmel_(s.emel);
+  return f && _validNama_(f.nama || f.name) ? { f: f, emel: s.emel } : null;
+}
+
+// Log masuk dengan akaun Google MOH (Session.getActiveUser).
 function loginGoogle() {
   let emel = '';
   try { emel = String(Session.getActiveUser().getEmail() || '').trim().toLowerCase(); } catch (e) {}
-  if (!emel) {
-    return { success: false, kod: 'TIADA_AKAUN',
-      message: 'Akaun Google MOH anda tidak dapat dikenal pasti. Pastikan anda log masuk ke pelayar dengan akaun @moh.gov.my, kemudian cuba lagi.' };
+  if (!emel) return { success: false, kod: 'TIADA_AKAUN', message: 'Akaun Google MOH anda tidak dapat dikenal pasti. Log masuk dengan e-mel dan kata laluan, atau buka EngHub dalam pelayar yang log masuk dengan akaun @moh.gov.my.' };
+  const f = _cariPegawaiEmel_(emel);
+  if (!f || !_validNama_(f.nama || f.name)) return { success: false, kod: 'TIDAK_BERDAFTAR', message: 'Akaun ' + emel + ' belum didaftarkan dalam EngHub Penang. Hubungi pentadbir sistem.' };
+  return { success: true, token: _keluarkanToken_(emel), user: _userObj_(f, emel) };
+}
+
+// Log masuk dengan e-mel + kata laluan.
+function loginUser(userId, password) {
+  const emel = String(userId || '').toLowerCase().trim();
+  const cache = CacheService.getScriptCache(), kunci = 'gagal_' + emel, gagal = +(cache.get(kunci) || 0);
+  if (gagal >= CUBAAN_MAKS) return { success: false, message: 'Terlalu banyak cubaan gagal. Cuba lagi selepas ' + KUNCI_MINIT + ' minit, atau log masuk dengan akaun Google MOH.' };
+  const f = _cariPegawaiEmel_(emel);
+  if (!f || !_validNama_(f.nama || f.name) || !_semakPw_(f.katalaluan, password)) {
+    Utilities.sleep(500); cache.put(kunci, String(gagal + 1), KUNCI_MINIT * 60);
+    return { success: false, message: 'E-mel atau kata laluan tidak sah. Jika anda belum ada kata laluan, guna akaun Google MOH atau minta pentadbir jana kata laluan sementara.' };
   }
-  const sh = _sheet_(SHEETS.PEGAWAI);
-  const f = sh && _table_(sh).rows.find(p => String(p.email || p.emel || '').toLowerCase().trim() === emel);
-  if (!f || !_validNama_(f.nama || f.name)) {
-    return { success: false, kod: 'TIDAK_BERDAFTAR', email: emel,
-      message: 'Akaun ' + emel + ' belum didaftarkan dalam EngHub Penang. Hubungi pentadbir sistem.' };
-  }
-  return {
-    success: true,
-    user: {
-      id: f.id || emel, nama: _validNama_(f.nama || f.name), email: emel,
-      peranan: f.peranan || f.jawatan || 'Pegawai',
-      jawatan: f.jawatan || '', cawangan: _normCaw_(f.cawangan || f.unit || '')
-    }
-  };
+  cache.remove(kunci);
+  if (!/^h1\$/.test(String(f.katalaluan)) && String(f.katalaluan) !== PW_LALAI_LAMA) _writeFields_(_sheet_(SHEETS.PEGAWAI), f._row, { katalaluan: _simpanPw_(password) });
+  return { success: true, token: _keluarkanToken_(emel), user: _userObj_(f, emel) };
+}
+
+// Sambung sesi tersimpan (token dalam pelayar).
+function sambungSesi(token) {
+  const s = _sesi_(token);
+  return s ? { success: true, user: _userObj_(s.f, s.emel) } : { success: false, message: 'Sesi tamat.' };
+}
+function logoutSesi(token) { if (token) PropertiesService.getScriptProperties().deleteProperty('s_' + token); return { success: true }; }
+
+// Tukar / tetapkan kata laluan sendiri.
+function changePassword(token, oldPw, newPw) {
+  return _withLock_(() => {
+    const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+    if (!newPw || String(newPw).length < 8) return { success: false, message: 'Kata laluan baharu mesti sekurang-kurangnya 8 aksara.' };
+    if (String(newPw) === PW_LALAI_LAMA || String(newPw) === String(oldPw)) return { success: false, message: 'Sila pilih kata laluan baharu yang berbeza.' };
+    const ada = _userObj_(s.f, s.emel).adaKataLaluan;
+    if (ada && !_semakPw_(s.f.katalaluan, oldPw)) return { success: false, message: 'Kata laluan semasa tidak tepat.' };
+    _writeFields_(_sheet_(SHEETS.PEGAWAI), s.f._row, { katalaluan: _simpanPw_(newPw) });
+    return { success: true, message: 'Kata laluan berjaya disimpan.' };
+  });
+}
+
+// Pentadbir: jana kata laluan sementara untuk seorang pegawai (dipaparkan sekali sahaja).
+function janaKataLaluan(token, namaPegawai) {
+  return _withLock_(() => {
+    const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+    if (!_isAdminPeranan_(s.f.peranan)) return { success: false, message: 'Hanya pentadbir boleh menjana kata laluan.' };
+    const sh = _sheet_(SHEETS.PEGAWAI);
+    const f = _table_(sh).rows.find(p => _validNama_(p.nama || p.name) === namaPegawai);
+    if (!f) return { success: false, message: 'Pegawai tidak dijumpai.' };
+    const emel = String(f.email || f.emel || '').trim();
+    if (!emel) return { success: false, message: 'Pegawai ini belum ada e-mel dalam Sheet Pegawai. Masukkan e-mel dahulu.' };
+    const temp = _tempPw_();
+    _writeFields_(sh, f._row, { katalaluan: _simpanPw_(temp) });
+    return { success: true, emel: emel, kataLaluan: temp, message: 'Kata laluan sementara dijana.' };
+  });
 }
