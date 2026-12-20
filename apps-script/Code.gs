@@ -1106,7 +1106,7 @@ function saveGantiKJ(token, d) {
     _notify_([nama].concat(kj ? [kj] : []), 'gantikj', tajuk, mesej, 'tab1', id, me);
     if (d.emel !== false) {
       _hantarEmel_([nama], 'Anda dilantik menggantikan tugas Ketua Jurutera (' + tarikhTxt + ')',
-        'Anda telah ditetapkan untuk menggantikan tugas Ketua Jurutera Negeri' + (kj ? ' (' + kj + ')' : '') + '.\n\nTarikh: ' + tarikhTxt + '\nSebab: ' + rec.sebab + (rec.catatan ? '\nCatatan: ' + rec.catatan : '') + '\nDitetapkan oleh: ' + me);
+        'Anda telah ditetapkan untuk menggantikan tugas Ketua Jurutera Negeri' + (kj ? ' (' + kj + ')' : '') + '.\n\nTarikh: ' + tarikhTxt + '\nSebab: ' + rec.sebab + (rec.catatan ? '\nCatatan: ' + rec.catatan : '') + '\nDitetapkan oleh: ' + me + '\n\nSepanjang tempoh ini anda akan tersenarai sebagai penyemak surat keluar (Pemangku Ketua Jurutera). Pastikan tandatangan anda telah dimuat naik dalam EngHub (Surat > Tandatangan & Cop).');
       if (lamaNama && lamaNama !== nama) _hantarEmel_([lamaNama], 'Pembatalan penggantian tugas Ketua Jurutera', 'Penggantian tugas Ketua Jurutera pada ' + tarikhTxt + ' kini diserahkan kepada ' + nama + '. Anda tidak lagi perlu menggantikan tugas pada tarikh tersebut.');
     }
     return { success: true, gantiKJ: _senaraiGantiKJ_() };
@@ -1306,12 +1306,16 @@ const _urlDoc_ = id => id ? 'https://docs.google.com/document/d/' + id + '/edit'
 
 function _pegawaiSemua_() { return _table_(_sheet_(SHEETS.PEGAWAI)).rows.filter(p => _validNama_(p.nama || p.name)); }
 // Ketua cawangan (peranan "Ketua Cawangan") dan Ketua Jurutera, untuk pilihan penyemak / penerima tugasan.
+function _penggantiKJHariIni_() {
+  const td = Utilities.formatDate(new Date(), TZ_MY, 'yyyy-MM-dd');
+  try { const g = _senaraiGantiKJ_().find(x => x.tarikhMula <= td && x.tarikhTamat >= td); return g ? g.pengganti : ''; } catch (e) { return ''; }
+}
 function _penyemakList_() {
-  const tet = _tetapanSurat_();
-  return _pegawaiSemua_().filter(p => /ketua (cawangan|jurutera|unit)/i.test(String(p.peranan || ''))).map(p => {
-    const em = String(p.email || '').toLowerCase().trim();
-    return { nama: _validNama_(p.nama), jawatan: p.jawatan || '', peranan: p.peranan || '', cawangan: _normCaw_(p.cawangan), email: em,
-      adaTtd: !!tet['ttdId:' + em], adaCop: !!tet['copId:' + em] };
+  const tet = _tetapanSurat_(), ganti = _penggantiKJHariIni_();
+  return _pegawaiSemua_().filter(p => /ketua (cawangan|jurutera|unit)/i.test(String(p.peranan || '')) || (ganti && _validNama_(p.nama) === ganti)).map(p => {
+    const em = String(p.email || '').toLowerCase().trim(), pemangku = !!ganti && _validNama_(p.nama) === ganti;
+    return { nama: _validNama_(p.nama), jawatan: p.jawatan || '', peranan: pemangku ? 'Pemangku Ketua Jurutera' : (p.peranan || ''), cawangan: _normCaw_(p.cawangan), email: em,
+      pemangkuKJ: pemangku, adaTtd: !!tet['ttdId:' + em], adaCop: !!tet['copId:' + em] };
   }).sort((a, b) => /jurutera/i.test(b.peranan) - /jurutera/i.test(a.peranan) || _cawIdx_(a.cawangan) - _cawIdx_(b.cawangan));
 }
 function _ketuaCawangan_(caw) { return _pegawaiSemua_().filter(p => /ketua (cawangan|unit)/i.test(String(p.peranan || '')) && _normCaw_(p.cawangan) === caw).map(p => _validNama_(p.nama)); }
@@ -1458,7 +1462,8 @@ function _binaDoc_(k, docId, lulus) {
   const pen = _pegawaiSemua_().find(x => _validNama_(x.nama) === k.penyemak);
   _p_(b, '(' + String(k.penyemak || 'NAMA PENANDATANGAN').toUpperCase() + ')', { b: true, after: 0 });
   if (pen) {
-    if (/ketua jurutera/i.test(pen.peranan || '')) ['Ketua Jurutera Negeri', 'Bahagian Perkhidmatan Kejuruteraan', 'b.p. Pengarah Kesihatan Negeri', 'Jabatan Kesihatan Negeri Pulau Pinang'].forEach(l => _p_(b, l, { after: 0 }));
+    if (lulus && !/ketua jurutera/i.test(pen.peranan || '') && _penggantiKJHariIni_() === k.penyemak) ['Pemangku Ketua Jurutera Negeri', 'Bahagian Perkhidmatan Kejuruteraan', 'b.p. Pengarah Kesihatan Negeri', 'Jabatan Kesihatan Negeri Pulau Pinang'].forEach(l => _p_(b, l, { after: 0 }));
+    else if (/ketua jurutera/i.test(pen.peranan || '')) ['Ketua Jurutera Negeri', 'Bahagian Perkhidmatan Kejuruteraan', 'b.p. Pengarah Kesihatan Negeri', 'Jabatan Kesihatan Negeri Pulau Pinang'].forEach(l => _p_(b, l, { after: 0 }));
     else [pen.jawatan || 'Ketua Cawangan', _normCaw_(pen.cawangan), 'Bahagian Perkhidmatan Kejuruteraan', 'Jabatan Kesihatan Negeri Pulau Pinang'].filter(Boolean).forEach(l => _p_(b, l, { after: 0 }));
   }
   if (String(k.sk || '').trim()) {

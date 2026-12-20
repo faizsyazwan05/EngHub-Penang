@@ -1916,7 +1916,7 @@ function deleteMasuk() { if (confirm('Padam surat masuk ini?')) gs('deleteSuratM
 function penyemakOpts(sel) {
   const caw = myCaw(), L = (SURAT && SURAT.penyemak) || [];
   const urut = L.filter(p => p.cawangan === caw && !/jurutera/i.test(p.peranan)).concat(L.filter(p => /jurutera/i.test(p.peranan)), L.filter(p => p.cawangan !== caw && !/jurutera/i.test(p.peranan)));
-  return '<option value="">- pilih -</option>' + urut.map(p => '<option value="' + esc(p.nama) + '"' + (p.nama === sel ? ' selected' : '') + '>' + esc(p.nama) + ' (' + esc(/jurutera/i.test(p.peranan) ? 'KJ' : 'KC ' + (cawKod(p.cawangan) || '')) + ')' + (p.adaTtd ? '' : ' - tiada tandatangan') + '</option>').join('');
+  return '<option value="">- pilih -</option>' + urut.map(p => '<option value="' + esc(p.nama) + '"' + (p.nama === sel ? ' selected' : '') + '>' + esc(p.nama) + ' (' + esc(p.pemangkuKJ ? 'Pemangku KJ' : /jurutera/i.test(p.peranan) ? 'KJ' : 'KC ' + (cawKod(p.cawangan) || '')) + ')' + (p.adaTtd ? '' : ' - tiada tandatangan') + '</option>').join('');
 }
 function openKeluar(id) {
   if (!SURAT) return loadSurat();
