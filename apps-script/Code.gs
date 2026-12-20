@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * EngHub Penang — Code.gs (V1.4 Pulau Pinang)
+ * EngHub Penang — Code.gs (V1.5 Pulau Pinang)
  * Bahagian Perkhidmatan Kejuruteraan Pulau Pinang, JKN Pulau Pinang
  * ============================================================================
  */
@@ -19,6 +19,15 @@ const STATUS_PERGERAKAN = [
   'Kursus', 'Cuti', 'Cuti Sakit', 'Off (AM)', 'Off (PM)', 'Lain-lain'
 ];
 
+// Struktur BPKj JKNPP (berkuat kuasa 1 Disember 2026). Susunan di sini = susunan paparan.
+const CAWANGAN = [
+  { kod: 'PENT', nama: 'Pentadbiran', re: /pentadbiran|^admin/i },
+  { kod: 'CKU', nama: 'Cawangan Dasar dan Perancangan Kej. Kesihatan Umum (CKU)', re: /\bcku\b|dasar\s*dan\s*peranc|kesihatan\s*umum/i },
+  { kod: 'CKF', nama: 'Cawangan Kawal Selia Fasiliti (CKF)', re: /\bckf\b|\bcfk\b|kawal\s*selia|fasiliti/i },
+  { kod: 'CIP', nama: 'Cawangan Implementasi Projek (CIP)', re: /\bcip\b|implementasi/i },
+  { kod: 'UPP', nama: 'Unit Penyelarasan Pembangunan (UPP)', re: /\bupp\b|penyelarasan\s*pembangunan/i }
+];
+
 const ATASAN_JAWATAN = ['Pengarah Kesihatan Negeri Pulau Pinang'];
 const ATASAN_SEBAB = ['Cuti', 'Kursus', 'Mesyuarat Luar', 'Luar Negara', 'Lain-lain'];
 const ATASAN_ALIAS = { 'pkn': ATASAN_JAWATAN[0], 'pkn pp': ATASAN_JAWATAN[0], 'pkn pulau pinang': ATASAN_JAWATAN[0] };
@@ -31,7 +40,7 @@ const CUTI_PP = {
   '2027-02-06': 'Tahun Baru Cina',
   '2027-02-07': 'Tahun Baru Cina (Hari Kedua)',
   '2027-02-08': 'Cuti Ganti Tahun Baru Cina',
-  '2027-02-25': 'Nuzul Al-Quran',
+  '2027-02-24': 'Nuzul Al-Quran',
   '2027-03-10': 'Hari Raya Aidilfitri',
   '2027-03-11': 'Hari Raya Aidilfitri (Hari Kedua)',
   '2027-05-01': 'Hari Pekerja',
@@ -39,21 +48,26 @@ const CUTI_PP = {
   '2027-05-20': 'Hari Wesak',
   '2027-06-06': 'Awal Muharram',
   '2027-06-07': 'Hari Keputeraan YDP Agong',
+  '2027-06-08': 'Cuti Ganti Awal Muharram',
   '2027-07-07': 'Hari Warisan George Town',
   '2027-07-10': 'Hari Jadi TYT Pulau Pinang',
   '2027-08-15': 'Maulidur Rasul',
+  '2027-08-16': 'Cuti Ganti Maulidur Rasul',
   '2027-08-31': 'Hari Kebangsaan',
   '2027-09-16': 'Hari Malaysia',
-  '2027-10-28': 'Deepavali',
+  '2027-10-29': 'Deepavali',
   '2027-12-25': 'Hari Krismas'
 };
 
 /* ------------------------------------------------------------------ */
 /* WEB APP & AUTO-SETUP                                                */
 /* ------------------------------------------------------------------ */
+const LAUNCHER_URL = 'https://faizsyazwan05.github.io/EngHub-Penang/';
+
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle(APP_NAME + ' · JKN Pulau Pinang')
+    .setFaviconUrl(LAUNCHER_URL + 'favicon-32.png')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
 }
@@ -72,7 +86,7 @@ function setupBPKJPP() {
     return sh;
   };
 
-  const shPeg = make(SHEETS.PEGAWAI, ['ID', 'Nama', 'Jawatan', 'Cawangan', 'Pengkhususan', 'Gred', 'Tel', 'Email', 'Kata Laluan', 'Peranan', 'Status Pergerakan', 'Catatan Pergerakan']);
+  const shPeg = make(SHEETS.PEGAWAI, ['ID', 'Nama', 'Jawatan', 'Cawangan', 'Pengkhususan', 'Gred', 'Tel', 'Email', 'Kata Laluan', 'Peranan', 'Status Pergerakan', 'Catatan Pergerakan', 'Tarikh Status']);
   const t = _table_(shPeg);
   t.rows.forEach((r, idx) => {
     const nama = String(r.nama || '').trim();
@@ -121,8 +135,29 @@ function isiCutiPenang() {
 function _norm_(s) { return String(s == null ? '' : s).toLowerCase().replace(/\s+/g, ''); }
 function _normCaw_(c) {
   const s = String(c || '').trim();
-  if (/kawalselia\s*fasiliti|\bckf\b/i.test(s)) return 'Cawangan Kawalselia Fasiliti';
-  return s;
+  if (!s || /^semua/i.test(s)) return s;
+  const k = CAWANGAN.find(x => x.re.test(s));
+  return k ? k.nama : s;
+}
+function _cawIdx_(c) { const i = CAWANGAN.findIndex(x => x.nama === c); return i < 0 ? 99 : i; }
+// Hierarki gred: skim profesional (J/JUSA) dahulu, kemudian gred tertinggi.
+function _gredRank_(g) {
+  const m = String(g || '').toUpperCase().replace(/\s+/g, '').match(/^([A-Z]+)(\d+)/);
+  if (!m) return 0;
+  const sk = m[1], n = Number(m[2]);
+  return (sk === 'J' || sk === 'JUSA' ? 1000 : 0) + n * 10 + (sk === 'U' ? 1 : 0);
+}
+function _perananRank_(p) {
+  const r = String(p.peranan || '') + ' ' + String(p.jawatan || '');
+  if (/ketua jurutera/i.test(r)) return 2;
+  if (/ketua cawangan|ketua unit/i.test(r)) return 1;
+  return 0;
+}
+function _susunPegawai_(a, b) {
+  return _cawIdx_(a.cawangan) - _cawIdx_(b.cawangan) ||
+    _perananRank_(b) - _perananRank_(a) ||
+    _gredRank_(b.gred) - _gredRank_(a.gred) ||
+    a.nama.localeCompare(b.nama);
 }
 function _isAdmin_(role) {
   const r = String(role || '').toLowerCase();
@@ -239,6 +274,7 @@ function _mapPegawai_(p) {
     tel: String(p.tel || '').trim(), pengkhususan: String(p.pengkhususan || '').trim(),
     statusPergerakan: p.statuspergerakan || p.status || 'Belum Dikemaskini',
     catatanPergerakan: p.catatanpergerakan || p.catatan || '',
+    tarikhStatus: _nd_(p.tarikhstatus || ''),
     email: String(p.email || p.emel || '').trim(),
     peranan: String(p.peranan || p.jawatan || 'Pegawai').trim()
   };
@@ -278,12 +314,15 @@ function _mapPlanner_(p) {
 /* DATA UTAMA                                                          */
 /* ------------------------------------------------------------------ */
 function getDashboardData(userNama) {
-  const pegawai = _table_(_sheet_(SHEETS.PEGAWAI)).rows.map(_mapPegawai_).filter(p => p.nama);
+  const pegawai = _table_(_sheet_(SHEETS.PEGAWAI)).rows.map(_mapPegawai_).filter(p => p.nama).sort(_susunPegawai_);
   const tugasan = _table_(_sheet_(SHEETS.TUGASAN)).rows.map(_mapTask_).filter(t => t.id || t.namaTask);
   const mesyuarat = _table_(_sheet_(SHEETS.MESYUARAT)).rows.map(_mapMeeting_).filter(m => m.aktiviti);
   const planner = _table_(_sheet_(SHEETS.PLANNER)).rows.map(_mapPlanner_).filter(p => p.namaPegawai);
+  const cuti = _cutiMap_();
+  _statusHariIni_(pegawai, planner, mesyuarat, cuti);
 
-  const cawSet = new Set(pegawai.map(p => p.cawangan).filter(Boolean));
+  const cawSet = new Set(CAWANGAN.map(c => c.nama).filter(c => pegawai.some(p => p.cawangan === c)));
+  pegawai.forEach(p => { if (p.cawangan) cawSet.add(p.cawangan); });
   const subDash = {};
   _table_(_sheet_(SHEETS.DASHBOARD)).rows.forEach(d => {
     const caw = _normCaw_(d.cawangan || d.unit || 'Umum');
@@ -298,7 +337,8 @@ function getDashboardData(userNama) {
 
   return {
     pegawai: pegawai, tugasan: tugasan, mesyuarat: mesyuarat, planner: planner,
-    cawanganList: Array.from(cawSet), subDashboard: subDash, cuti: _cutiMap_(),
+    cawanganList: Array.from(cawSet).sort((a, b) => _cawIdx_(a) - _cawIdx_(b)), subDashboard: subDash, cuti: cuti,
+    cawanganInfo: CAWANGAN.map(c => ({ kod: c.kod, nama: c.nama })),
     nota: _getNota_(userNama), notif: _getNotif_(userNama),
     pengurusan: _getAtasan_(), pemangku: _getPemangku_(),
     generatedAt: new Date().toISOString()
@@ -670,12 +710,20 @@ function deletePlannerItem(id, user, role) {
 function updateMovement(m) {
   return _withLock_(() => {
     const sh = _sheet_(SHEETS.PEGAWAI); if (!sh) throw new Error('Sheet Pegawai tidak dijumpai.');
-    if (STATUS_PERGERAKAN.indexOf(m.status) < 0) return { success: false, message: 'Status tidak sah.' };
+    const auto = m.status === 'AUTO';
+    if (!auto && STATUS_PERGERAKAN.indexOf(m.status) < 0) return { success: false, message: 'Status tidak sah.' };
     if (!_isAdmin_(m.editorRole) && m.editor !== m.namaPegawai) return { success: false, message: 'Hanya boleh kemaskini status sendiri.' };
-    _ensureHeaders_(sh, ['Status Pergerakan', 'Catatan Pergerakan']);
+    _ensureHeaders_(sh, ['Status Pergerakan', 'Catatan Pergerakan', 'Tarikh Status']);
     const t = _table_(sh), raw = t.rows.find(r => _validNama_(r.nama || r.name) === String(m.namaPegawai).trim());
     if (!raw) throw new Error('Nama pegawai tidak dijumpai.');
-    _writeFields_(sh, raw._row, { statuspergerakan: m.status, catatanpergerakan: m.catatan || '' });
+    if (auto) {
+      // Kembali kepada status automatik daripada planner.
+      _writeFields_(sh, raw._row, { statuspergerakan: 'Belum Dikemaskini', catatanpergerakan: '', tarikhstatus: '' });
+      const p = _mapPegawai_(_rowObj_(sh, raw._row));
+      _statusHariIni_([p], _table_(_sheet_(SHEETS.PLANNER)).rows.map(_mapPlanner_), _table_(_sheet_(SHEETS.MESYUARAT)).rows.map(_mapMeeting_), _cutiMap_());
+      return { success: true, status: p.statusPergerakan, catatan: p.catatanPergerakan, sumber: p.statusSumber };
+    }
+    _writeFields_(sh, raw._row, { statuspergerakan: m.status, catatanpergerakan: m.catatan || '', tarikhstatus: "'" + _hariIni_() });
 
     const isCutiOff = ['Cuti', 'Cuti Sakit', 'Off (AM)', 'Off (PM)'].indexOf(m.status) > -1;
     if (isCutiOff || m.sendToPegawai) {
@@ -715,7 +763,7 @@ function updateMovement(m) {
         } catch (e) { console.error('Emel pergerakan gagal: ' + e.message); }
       }
     }
-    return { success: true };
+    return { success: true, status: m.status, catatan: m.catatan || '', sumber: 'manual' };
   });
 }
 
@@ -723,9 +771,134 @@ function resetPergerakanHarian() {
   const sh = _sheet_(SHEETS.PEGAWAI); if (!sh) return;
   const lr = sh.getLastRow(); if (lr < 2) return;
   const hdr = _headers_(sh).map(_norm_);
-  const cS = hdr.indexOf('statuspergerakan') + 1, cC = hdr.indexOf('catatanpergerakan') + 1;
+  const cS = hdr.indexOf('statuspergerakan') + 1, cC = hdr.indexOf('catatanpergerakan') + 1, cT = hdr.indexOf('tarikhstatus') + 1;
   if (cS > 0) sh.getRange(2, cS, lr - 1, 1).setValues(Array.from({ length: lr - 1 }, () => ['Belum Dikemaskini']));
   if (cC > 0) sh.getRange(2, cC, lr - 1, 1).setValues(Array.from({ length: lr - 1 }, () => ['']));
+  if (cT > 0) sh.getRange(2, cT, lr - 1, 1).setValues(Array.from({ length: lr - 1 }, () => ['']));
+}
+
+/* ------------------------------------------------------------------ */
+/* STATUS HARI INI AUTOMATIK (daripada Planner & Program)              */
+/* ------------------------------------------------------------------ */
+// Status manual (dikemaskini hari ini) sentiasa diutamakan. Jika tiada, status
+// diringkaskan daripada catatan planner / program hari ini mengikut waktu (pagi / petang).
+function _hariIni_() { return Utilities.formatDate(new Date(), 'Asia/Kuala_Lumpur', 'yyyy-MM-dd'); }
+function _jamKini_() { return Number(Utilities.formatDate(new Date(), 'Asia/Kuala_Lumpur', 'H')); }
+
+const STATUS_KEUTAMAAN = ['Cuti Sakit', 'Cuti', 'Kursus', 'Mesyuarat Luar', 'Lawatan Tapak', 'WFH', 'Off (AM)', 'Off (PM)', 'Lain-lain', 'Di Pejabat'];
+const RE_DALAMAN = /\bvc\b|online|dalam talian|webex|teams|zoom|google meet|dalaman|\bbm\s*\d|bilik mesy\w* (jkn|bpkj)|\bjkn(pp)?\b|\bbpkj\b|pejabat|office|ofis/i;
+
+// Tentukan waktu sesuatu segmen: 'AM', 'PM' atau '' (sepanjang hari / tidak dinyatakan).
+function _waktuSegmen_(t) {
+  t = String(t || '').trim().toLowerCase();
+  if (/^(am|pg|pagi)\b/.test(t)) return 'AM';
+  if (/^(pm|ptg|petang|tghr|tengah hari)\b/.test(t)) return 'PM';
+  const m = t.match(/^(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|pg|ptg|pagi|petang|tgh|tengah hari)?/);
+  if (m && (m[2] || m[3])) {
+    let h = Number(m[1]);
+    const ap = m[3] || '';
+    if (/pm|ptg|petang/.test(ap) && h < 12) h += 12;
+    if (/tgh|tengah/.test(ap) && h < 12) h += 12;
+    // Masa mula petang = aktiviti petang. Masa mula pagi dianggap sepanjang hari
+    // (kecuali ada segmen "pm:" berasingan).
+    if (h >= 12 && h < 24) return 'PM';
+  }
+  return '';
+}
+// Pecahkan catatan planner kepada segmen (baris, "am:"/"pm:", garis putus).
+function _segmen_(teks) {
+  return String(teks || '')
+    .replace(/[-–_.]{4,}/g, '\n')
+    .replace(/\s(?=(am|pm|pg|ptg)\s*:)/gi, '\n')
+    .split(/\n|\/(?=\s*(?:am|pm|pg|ptg)\b)/i)
+    .map(x => x.trim()).filter(Boolean)
+    .reduce((out, x) => {
+      // Baris yang hanya mengandungi masa (cth. "2:45 pm") digabung dengan baris seterusnya.
+      const prev = out[out.length - 1];
+      if (prev && /^[\d:.\s]*(am|pm|pg|ptg|pagi|petang)?\s*:?$/i.test(prev)) out[out.length - 1] = prev + ' ' + x;
+      else out.push(x);
+      return out;
+    }, []);
+}
+// Klasifikasi satu segmen teks kepada status + catatan ringkas.
+function _klasifikasi_(teks, lokasi, waktu) {
+  const t = String(teks || '') + ' ' + String(lokasi || '');
+  const st = (status, ringkas) => ({ status: status, ringkas: ringkas });
+  if (/\bmc\b|cuti\s*sakit|\bhospitali[sz]/i.test(t)) return st('Cuti Sakit', 'Cuti sakit');
+  if (/\bcuti\b|\bcr\b|\bel\b|annual leave|\bleave\b/i.test(t)) return st('Cuti', 'Bercuti');
+  if (/time\s*off|\boff\b|timeoff/i.test(t)) return st(waktu === 'PM' ? 'Off (PM)' : 'Off (AM)', 'Time off');
+  if (/\bbdr\b|\bwfh\b|bekerja dari rumah/i.test(t)) return st('WFH', 'Bekerja dari rumah');
+  if (/kursus|bengkel|latihan|seminar|konvensyen|persidangan|peperiksaan|sesi amali|workshop|training|\bttt\b|kolokium/i.test(t)) return st('Kursus', RE_DALAMAN.test(t) ? 'Kursus / bengkel (dalaman)' : 'Kursus / bengkel di luar');
+  if (/bergerak ke|outstation|lawatan|site visit|\btapak\b|t\s*&\s*c|verifikasi|pemeriksaan|\baudit\b|penilaian|inspection|semakan\s+(pembaikan|defect|letrik|elektrik)|semak letrik|defect|serah tugas|lapor diri/i.test(t)) return st('Lawatan Tapak', 'Lawatan / tugasan luar');
+  if (/mesy|meeting|perbincangan|discussion|taklimat|briefing|\bbrief\b|libat urus|perasmian|\bvc\b|webinar|\bslu\b|majlis/i.test(t)) {
+    return RE_DALAMAN.test(t) ? st('Di Pejabat', /\bvc\b|online|dalam talian|webex|teams|zoom|meet/i.test(t) ? 'Mesyuarat dalam talian' : 'Mesyuarat dalaman') : st('Mesyuarat Luar', 'Mesyuarat di luar kawasan');
+  }
+  if (/^\s*(office|pejabat|ofis|di pejabat)\s*$/i.test(String(teks || '')) || /\b(office|pejabat|ofis)\b/i.test(t)) return st('Di Pejabat', '');
+  const ringkas = String(teks || '').replace(/^\s*(am|pm|pg|ptg|pagi|petang)\s*:\s*/i, '').replace(/^\s*\d{1,2}([:.]\d{2})?\s*(am|pm|pg|ptg)?\s*:?\s*/i, '').replace(/\s+/g, ' ').trim();
+  return st('Lain-lain', ringkas.length > 60 ? ringkas.slice(0, 57) + '...' : ringkas);
+}
+// Pilih satu keputusan daripada beberapa calon (ikut waktu sekarang & keutamaan status).
+function _pilihStatus_(calon, waktuKini) {
+  if (!calon.length) return null;
+  const ikutWaktu = calon.filter(c => c.waktu === waktuKini);
+  const umum = calon.filter(c => !c.waktu);
+  let pool = ikutWaktu.length ? ikutWaktu : umum;
+  if (!pool.length) {
+    // Semua aktiviti pada waktu lain: pegawai di pejabat sekarang, beri makluman aktiviti kemudian.
+    const lain = calon.slice().sort((a, b) => STATUS_KEUTAMAAN.indexOf(a.status) - STATUS_KEUTAMAAN.indexOf(b.status))[0];
+    return { status: 'Di Pejabat', catatan: (waktuKini === 'AM' ? 'Petang: ' : 'Pagi: ') + (lain.ringkas || lain.status) };
+  }
+  pool = pool.slice().sort((a, b) => STATUS_KEUTAMAAN.indexOf(a.status) - STATUS_KEUTAMAAN.indexOf(b.status));
+  const c = pool[0];
+  const bahagian = [c.ringkas];
+  if (c.masa && !/satu hari/i.test(c.masa)) bahagian.push(c.masa);
+  const lainWaktu = calon.filter(x => x.waktu && x.waktu !== waktuKini && x.status !== c.status)[0];
+  if (lainWaktu && waktuKini === 'AM') bahagian.push('Petang: ' + (lainWaktu.ringkas || lainWaktu.status));
+  return { status: c.status, catatan: bahagian.filter(Boolean).join(' · ') };
+}
+// Kira status hari ini bagi setiap pegawai. Mengubah objek pegawai secara langsung.
+function _statusHariIni_(pegawai, planner, mesyuarat, cuti) {
+  const td = _hariIni_(), jam = _jamKini_(), waktuKini = jam < 13 ? 'AM' : 'PM';
+  const dow = Number(Utilities.formatDate(new Date(), 'Asia/Kuala_Lumpur', 'u')); // 1 = Isnin ... 7 = Ahad
+  pegawai.forEach(p => {
+    const manual = p.statusPergerakan && p.statusPergerakan !== 'Belum Dikemaskini' && p.tarikhStatus === td;
+    if (manual) { p.statusSumber = 'manual'; return; }
+
+    const calon = [];
+    planner.filter(x => x.namaPegawai === p.nama && x.tarikhMula <= td && x.tarikhTamat >= td).forEach(x => {
+      const segs = _segmen_(x.catatan);
+      const masaWaktu = x.masa && !/satu hari/i.test(x.masa) ? _waktuSegmen_(x.masa) : '';
+      (segs.length ? segs : ['']).forEach(sg => {
+        const w = _waktuSegmen_(sg) || masaWaktu;
+        const k = _klasifikasi_(sg, x.lokasi, w);
+        calon.push({ status: k.status, ringkas: k.ringkas, waktu: w, masa: segs.length > 1 ? '' : x.masa, sumber: 'planner' });
+      });
+    });
+    mesyuarat.filter(m => m.tarikh <= td && (m.tarikhTamat || m.tarikh) >= td &&
+      (m.pegawaiTerlibat === 'Semua Pegawai' || String(m.pegawaiTerlibat).split(',').map(s => s.trim()).indexOf(p.nama) > -1) &&
+      (m.rsvp || {})[p.nama] !== 'Tidak Hadir').forEach(m => {
+      const j = String(m.jenis || 'Mesyuarat');
+      const w = _waktuSegmen_(m.masa);
+      let k;
+      if (/kursus|bengkel/i.test(j)) k = { status: 'Kursus', ringkas: RE_DALAMAN.test(m.lokasi) ? 'Kursus / bengkel (dalaman)' : 'Kursus / bengkel di luar' };
+      else if (/lawatan|audit/i.test(j)) k = { status: 'Lawatan Tapak', ringkas: 'Lawatan / tugasan luar' };
+      else if (/mesyuarat/i.test(j)) k = RE_DALAMAN.test(m.lokasi + ' ' + m.aktiviti) ? { status: 'Di Pejabat', ringkas: 'Mesyuarat dalaman' } : { status: 'Mesyuarat Luar', ringkas: 'Mesyuarat di luar kawasan' };
+      else k = _klasifikasi_(m.aktiviti, m.lokasi, w);
+      calon.push({ status: k.status, ringkas: k.ringkas, waktu: w, masa: m.masa, sumber: 'program' });
+    });
+
+    const pilih = _pilihStatus_(calon, waktuKini);
+    if (pilih) {
+      p.statusPergerakan = pilih.status; p.catatanPergerakan = pilih.catatan; p.statusSumber = 'planner';
+    } else if (cuti[td]) {
+      p.statusPergerakan = 'Cuti Umum'; p.catatanPergerakan = cuti[td]; p.statusSumber = 'auto';
+    } else if (dow >= 6) {
+      p.statusPergerakan = 'Hujung Minggu'; p.catatanPergerakan = ''; p.statusSumber = 'auto';
+    } else {
+      p.statusPergerakan = 'Di Pejabat'; p.catatanPergerakan = 'Tiada catatan planner'; p.statusSumber = 'auto';
+    }
+  });
+  return pegawai;
 }
 
 /* ------------------------------------------------------------------ */

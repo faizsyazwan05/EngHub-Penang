@@ -155,6 +155,28 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 .en.meet{border-left-color:var(--purple);background:rgba(124,58,237,.05)}
 .en-loc{font-size:10px;color:var(--txt-3);margin-top:2px;display:block}
 
+/* Warna cawangan (Pentadbiran biru muda, CKU hijau, CKF oren, CIP merah jambu, UPP ungu) */
+:root{--c-pent:#2563eb;--c-pent-s:#e0edff;--c-cku:#16a34a;--c-cku-s:#dcfce7;--c-ckf:#ea580c;--c-ckf-s:#ffedd5;--c-cip:#db2777;--c-cip-s:#fce7f3;--c-upp:#7c3aed;--c-upp-s:#ede9fe;--c-x:#64748b;--c-x-s:#f1f5f9}
+:root[data-theme="dark"]{--c-pent-s:rgba(37,99,235,.18);--c-cku-s:rgba(22,163,74,.18);--c-ckf-s:rgba(234,88,12,.18);--c-cip-s:rgba(219,39,119,.18);--c-upp-s:rgba(124,58,237,.2);--c-x-s:rgba(100,116,139,.18)}
+.cw{--cc:var(--c-x);--cs:var(--c-x-s)}
+.cw-PENT{--cc:var(--c-pent);--cs:var(--c-pent-s)}.cw-CKU{--cc:var(--c-cku);--cs:var(--c-cku-s)}.cw-CKF{--cc:var(--c-ckf);--cs:var(--c-ckf-s)}.cw-CIP{--cc:var(--c-cip);--cs:var(--c-cip-s)}.cw-UPP{--cc:var(--c-upp);--cs:var(--c-upp-s)}
+.b-caw{background:var(--cs);color:var(--cc);border:1px solid color-mix(in srgb,var(--cc) 30%,transparent)}
+.caw-h{display:flex;align-items:center;gap:8px;margin:14px 0 6px;padding:8px 12px;border-radius:10px;background:var(--cs);border-left:4px solid var(--cc);font-size:13px;font-weight:800;color:var(--txt)}
+.caw-h:first-child{margin-top:0}.caw-h small{margin-left:auto;font-weight:700;color:var(--txt-3)}
+.mr.cw{border-left:4px solid var(--cc)}
+.mx thead th.cw{background:var(--cs);border-top:4px solid var(--cc)}
+.mx thead tr.grp th{top:0;height:30px;padding:5px 7px;font-size:11px;letter-spacing:.3px;text-transform:uppercase;color:var(--cc);border-top:4px solid var(--cc);text-align:left}
+.mx thead tr.grp th span{position:sticky;left:96px;white-space:nowrap}
+.mr .b-caw{justify-self:start}
+.mr .btn-ico{justify-self:end}
+.mx tr.wk td.cw{background:color-mix(in srgb,var(--cs) 35%,rgba(148,163,184,.12))}
+.mx tr.hol td.cw{background:rgba(225,29,72,.08)}
+.mx thead tr.nm th{top:30px}
+.mx td.cw{background:color-mix(in srgb,var(--cs) 35%,transparent)}
+.src{font-size:9.5px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;padding:2px 6px;border-radius:6px;background:var(--surface-2);color:var(--txt-3);margin-left:4px;vertical-align:middle}
+.src.manual{background:var(--brand-soft);color:var(--brand)}
+.hint{font-size:11.5px;color:var(--txt-3);margin-top:4px;line-height:1.4}
+
 /* Modal & Overlay */
 .overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;z-index:200;padding:16px}
 .modal{width:100%;max-width:500px;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:22px;max-height:92vh;overflow-y:auto;position:relative;box-shadow:0 20px 50px rgba(0,0,0,.25)}
@@ -190,6 +212,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
   .bento-2,.bento-3{grid-template-columns:1fr}
   .bento-4{grid-template-columns:repeat(2,1fr)}
   .mr{grid-template-columns:1fr auto;gap:6px}
+  .mr .b-caw{display:none}
   .bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:90;background:var(--surface);border-top:1px solid var(--border);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
   .bnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:none;background:none;font-size:10.5px;font-weight:700;color:var(--txt-3);padding:6px 0;cursor:pointer}
   .bnav button.active{color:var(--brand)}
@@ -514,7 +537,8 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
   <button type="button" class="close-x" onclick="closeModal('moveModal')"><svg class="ic"><use href="#i-x"/></svg></button>
   <h3>Status Pergerakan Hari Ini</h3>
   <div class="field"><label>Pegawai</label><select id="mvPegawai"></select></div>
-  <div class="field"><label>Status</label><select id="mvStatus"></select></div>
+  <div class="field"><label>Status</label><select id="mvStatus" onchange="onMvStatus()"></select>
+    <div class="hint" id="mvHint">Status hari ini dijana automatik daripada planner. Pilih status lain hanya jika ada perubahan.</div></div>
   <div class="field"><label>Catatan</label><textarea id="mvCatatan" rows="2"></textarea></div>
   <label class="ck" style="border:none;padding:4px 0"><input type="checkbox" id="mvEmail">Hantar e-mel makluman</label>
   <div class="macts"><button type="button" class="btn" onclick="closeModal('moveModal')">Batal</button><button type="button" class="btn btn-primary" id="btnSaveMv" onclick="submitMovement()">Kemaskini</button></div>
@@ -594,7 +618,7 @@ const BULAN_PENUH = ['Januari','Februari','Mac','April','Mei','Jun','Julai','Ogo
 const HARI = ['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
 const HARI3 = ['AHD','ISN','SEL','RAB','KHA','JUM','SAB'];
 const STATUS_LIST = ['Belum Dikemaskini','Di Pejabat','WFH','Lawatan Tapak','Mesyuarat Luar','Kursus','Cuti','Cuti Sakit','Off (AM)','Off (PM)','Lain-lain'];
-const STATUS_CLS = {'Di Pejabat':'b-ok','WFH':'b-info','Lawatan Tapak':'b-warn','Mesyuarat Luar':'b-info','Kursus':'b-purple','Cuti':'b-danger','Cuti Sakit':'b-danger','Off (AM)':'b-purple','Off (PM)':'b-purple','Belum Dikemaskini':'b-muted','Lain-lain':'b-muted'};
+const STATUS_CLS = {'Cuti Umum':'b-danger','Hujung Minggu':'b-muted','Di Pejabat':'b-ok','WFH':'b-info','Lawatan Tapak':'b-warn','Mesyuarat Luar':'b-info','Kursus':'b-purple','Cuti':'b-danger','Cuti Sakit':'b-danger','Off (AM)':'b-purple','Off (PM)':'b-purple','Belum Dikemaskini':'b-muted','Lain-lain':'b-muted'};
 const JENIS_CLS = {'Mesyuarat':'b-purple','Kursus':'b-info','Lawatan':'b-warn','Bengkel':'b-ok','Audit':'b-danger','Lain-lain':'b-muted'};
 const PKN_TITLE = 'Pengarah Kesihatan Negeri Pulau Pinang';
 
@@ -606,7 +630,18 @@ const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.get
 const todayStr = () => ymd(new Date());
 const fmtDate = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : String(s || ''); };
 const fmtRange = (a, b) => (b && b !== a) ? fmtDate(a) + ' → ' + fmtDate(b) : fmtDate(a);
-const normCaw = c => /kawalselia\s*fasiliti|\bckf\b/i.test(String(c || '')) ? 'Cawangan Kawalselia Fasiliti' : String(c || '').trim();
+const CAWANGAN = [
+  { kod: 'PENT', nama: 'Pentadbiran', re: /pentadbiran|^admin/i },
+  { kod: 'CKU', nama: 'Cawangan Dasar dan Perancangan Kej. Kesihatan Umum (CKU)', re: /\bcku\b|dasar\s*dan\s*peranc|kesihatan\s*umum/i },
+  { kod: 'CKF', nama: 'Cawangan Kawal Selia Fasiliti (CKF)', re: /\bckf\b|\bcfk\b|kawal\s*selia|fasiliti/i },
+  { kod: 'CIP', nama: 'Cawangan Implementasi Projek (CIP)', re: /\bcip\b|implementasi/i },
+  { kod: 'UPP', nama: 'Unit Penyelarasan Pembangunan (UPP)', re: /\bupp\b|penyelarasan\s*pembangunan/i }
+];
+const normCaw = c => { const s = String(c || '').trim(); if (!s || /^semua/i.test(s)) return s; const k = CAWANGAN.find(x => x.re.test(s)); return k ? k.nama : s; };
+const cawKod = c => { const k = CAWANGAN.find(x => x.nama === normCaw(c)); return k ? k.kod : ''; };
+const cawCls = c => 'cw cw-' + (cawKod(c) || 'X');
+const cawBadge = c => '<span class="badge b-caw ' + cawCls(c) + '" title="' + esc(normCaw(c)) + '">' + esc(cawKod(c) || normCaw(c) || '-') + '</span>';
+const SUMBER_TXT = { manual: 'Manual', planner: 'Planner', auto: 'Auto' };
 const shortName = n => String(n || '').split(/ bin | binti | a\/l | a\/p /i)[0];
 const initials = n => String(n || '?').replace(/^(Ir\.|Ts\.|Dr\.|\s)+/gi, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 const isAdmin = () => !!(CURRENT_USER && /admin|ketua jurutera/i.test(CURRENT_USER.peranan || ''));
@@ -676,6 +711,8 @@ window.addEventListener('load', () => {
   initTimeSelects();
   applyTheme(localStorage.getItem('enghub-theme') === 'dark' ? 'dark' : 'light');
   $('loginPw').addEventListener('keydown', e => { if (e.key === 'Enter') handleLogin(); });
+  // Isyarat kepada pelancar PWA (github.io) bahawa sistem sudah dimuatkan.
+  try { if (window.top !== window.self) window.top.postMessage({ enghub: 'sedia' }, '*'); } catch (e) {}
   const saved = JSON.parse(localStorage.getItem('enghub_user') || 'null');
   if (saved) { CURRENT_USER = saved; startApp(); }
 });
@@ -697,7 +734,7 @@ function startApp() {
   $('uName').textContent = shortName(CURRENT_USER.nama);
   $('uRole').textContent = CURRENT_USER.jawatan || CURRENT_USER.peranan || '';
   $('mUser').textContent = shortName(CURRENT_USER.nama);
-  $('mvStatus').innerHTML = STATUS_LIST.map(s => '<option>' + s + '</option>').join('');
+  $('mvStatus').innerHTML = '<option value="AUTO">Ikut planner (automatik)</option>' + STATUS_LIST.filter(s => s !== 'Belum Dikemaskini').map(s => '<option>' + s + '</option>').join('');
   tickClock(); if (clockTimer) clearInterval(clockTimer); clockTimer = setInterval(tickClock, 1000);
   refreshData();
 }
@@ -733,7 +770,8 @@ function syncAllPeg() {
 }
 function populateSelects() {
   const names = DATA.pegawai.map(p => p.nama);
-  const nOpts = names.map(n => '<option value="' + esc(n) + '">' + esc(n) + '</option>').join('');
+  const grp = {}; DATA.pegawai.forEach(p => { (grp[p.cawangan] = grp[p.cawangan] || []).push(p.nama); });
+  const nOpts = Object.keys(grp).map(c => '<optgroup label="' + esc(cawKod(c) ? cawKod(c) + ' · ' + c : c) + '">' + grp[c].map(n => '<option value="' + esc(n) + '">' + esc(n) + '</option>').join('') + '</optgroup>').join('');
   ['fAssignee', 'plnPegawai', 'mvPegawai'].forEach(id => $(id).innerHTML = nOpts);
   const caws = DATA.cawanganList || [];
   const cOpts = '<option value="Semua">Semua Cawangan</option>' + caws.map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
@@ -935,11 +973,21 @@ function renderDaily() {
   const q = ($('dSearch').value || '').toLowerCase(), cf = $('dCaw').value;
   const base = DATA.pegawai.filter(p => (cf === 'Semua' || p.cawangan === cf) && (!q || p.nama.toLowerCase().indexOf(q) > -1));
   const cnt = {}; base.forEach(p => cnt[p.statusPergerakan] = (cnt[p.statusPergerakan] || 0) + 1);
-  $('dChips').innerHTML = ['Semua'].concat(STATUS_LIST.filter(s => cnt[s])).map(s => '<button type="button" class="fc ' + (dStatusF === s ? 'on' : '') + '" onclick="dStatusF=\'' + esc(s) + '\';renderDaily()">' + esc(s) + '<b>' + (s === 'Semua' ? base.length : cnt[s]) + '</b></button>').join('');
+  const sts = STATUS_LIST.concat(['Cuti Umum', 'Hujung Minggu']);
+  $('dChips').innerHTML = ['Semua'].concat(sts.filter(s => cnt[s])).map(s => '<button type="button" class="fc ' + (dStatusF === s ? 'on' : '') + '" onclick="dStatusF=\'' + esc(s) + '\';renderDaily()">' + esc(s) + '<b>' + (s === 'Semua' ? base.length : cnt[s]) + '</b></button>').join('');
   const list = base.filter(p => dStatusF === 'Semua' || p.statusPergerakan === dStatusF);
-  $('dRows').innerHTML = list.map(p => '<div class="mr ' + (p.nama === CURRENT_USER.nama ? 'me' : '') + '"><div><b>' + esc(p.nama) + '</b><div class="muted" style="font-size:11.5px">' + esc(p.jawatan) + ' · ' + esc(p.gred) + '</div></div>' +
-    '<span class="badge b-muted">' + esc(p.cawangan) + '</span><span class="badge ' + (STATUS_CLS[p.statusPergerakan] || 'b-muted') + '">' + esc(p.statusPergerakan) + '</span><span style="font-size:12.5px">' + esc(p.catatanPergerakan) + '</span>' +
-    (p.nama === CURRENT_USER.nama || isAdmin() ? '<button type="button" class="btn btn-sm btn-ico" onclick="openMovement(\'' + esc(p.nama) + '\')" title="Kemaskini Status">' + ic('edit') + '</button>' : '<span></span>') + '</div>').join('') || '<div class="empty">Tiada pegawai sepadan.</div>';
+  let h = '', last = null;
+  list.forEach(p => {
+    if (p.cawangan !== last) {
+      last = p.cawangan;
+      h += '<div class="caw-h ' + cawCls(p.cawangan) + '">' + esc(p.cawangan || 'Lain-lain') + '<small>' + list.filter(x => x.cawangan === p.cawangan).length + ' pegawai</small></div>';
+    }
+    const src = p.statusSumber || 'manual';
+    h += '<div class="mr ' + cawCls(p.cawangan) + (p.nama === CURRENT_USER.nama ? ' me' : '') + '"><div><b>' + esc(p.nama) + '</b><div class="muted" style="font-size:11.5px">' + esc(p.jawatan) + ' · ' + esc(p.gred) + '</div></div>' +
+      cawBadge(p.cawangan) + '<span><span class="badge ' + (STATUS_CLS[p.statusPergerakan] || 'b-muted') + '">' + esc(p.statusPergerakan) + '</span><span class="src ' + src + '" title="' + (src === 'manual' ? 'Dikemaskini secara manual hari ini' : 'Dijana automatik daripada planner / program') + '">' + (SUMBER_TXT[src] || src) + '</span></span><span style="font-size:12.5px">' + esc(p.catatanPergerakan) + '</span>' +
+      (p.nama === CURRENT_USER.nama || isAdmin() ? '<button type="button" class="btn btn-sm btn-ico" onclick="openMovement(\'' + esc(p.nama) + '\')" title="Ubah status hari ini">' + ic('edit') + '</button>' : '<span></span>') + '</div>';
+  });
+  $('dRows').innerHTML = h || '<div class="empty">Tiada pegawai sepadan.</div>';
 }
 function shiftMonth(n) { const d = new Date(viewY, viewM + n, 1); viewY = d.getFullYear(); viewM = d.getMonth(); renderMonthly(); }
 function renderMonthly() {
@@ -957,7 +1005,9 @@ function renderMonthly() {
   const days = new Date(viewY, viewM + 1, 0).getDate(), td = todayStr(), mk = viewY + '-' + pad(viewM + 1);
   const hol = DATA.cuti || {};
 
-  let h = '<thead><tr><th class="dc0">Tarikh</th>' + offs.map(o => '<th>' + esc(shortName(o.nama)) + '<br><small class="muted">' + esc(o.cawangan) + '</small></th>').join('') + '</tr></thead><tbody>';
+  const kump = []; offs.forEach(o => { const k = kump[kump.length - 1]; if (k && k.c === o.cawangan) k.n++; else kump.push({ c: o.cawangan, n: 1 }); });
+  let h = '<thead><tr class="grp"><th class="dc0" rowspan="2">Tarikh</th>' + kump.map(k => '<th class="' + cawCls(k.c) + '" colspan="' + k.n + '" title="' + esc(k.c) + '"><span>' + esc(cawKod(k.c) ? cawKod(k.c) + ' · ' + k.c : k.c) + '</span></th>').join('') + '</tr>' +
+    '<tr class="nm">' + offs.map(o => '<th class="' + cawCls(o.cawangan) + '">' + esc(shortName(o.nama)) + '<br><small class="muted">' + esc(o.gred || '') + '</small></th>').join('') + '</tr></thead><tbody>';
   for (let i = 1; i <= days; i++) {
     const ds = mk + '-' + pad(i), d = new Date(viewY, viewM, i), wk = d.getDay() === 0 || d.getDay() === 6, hl = hol[ds];
     h += '<tr class="' + (ds === td ? 'today ' : '') + (hl ? 'hol ' : '') + (wk ? 'wk' : '') + '">' +
@@ -973,7 +1023,7 @@ function renderMonthly() {
         const ms = DATA.mesyuarat.filter(m => ds >= m.tarikh && ds <= (m.tarikhTamat || m.tarikh) && isInvited(m, o.nama) && (m.rsvp || {})[o.nama] !== 'Tidak Hadir')
           .map(m => '<button type="button" class="en meet" onclick="openMeetingEdit(\'' + m.id + '\')"><span style="font-size:9px;font-weight:800;color:var(--purple)">' + esc((m.jenis || 'Mesyuarat').toUpperCase()) + '</span> <b>' + esc(m.masa || '') + '</b><br>' + esc(m.aktiviti) +
             (m.lokasi ? '<span class="en-loc">' + esc(m.lokasi) + '</span>' : '') + '</button>');
-        return '<td>' + ps.concat(ms).join('') + '</td>';
+        return '<td class="' + cawCls(o.cawangan) + '">' + ps.concat(ms).join('') + '</td>';
       }).join('') + '</tr>';
   }
   $('mxTable').innerHTML = h + '</tbody>';
@@ -981,12 +1031,22 @@ function renderMonthly() {
 function openMovement(nama) {
   const n = nama || CURRENT_USER.nama, p = DATA.pegawai.find(x => x.nama === n) || {};
   $('mvPegawai').value = n; $('mvPegawai').disabled = !isAdmin();
-  $('mvStatus').value = p.statusPergerakan !== 'Belum Dikemaskini' ? p.statusPergerakan : 'Di Pejabat';
-  $('mvCatatan').value = p.catatanPergerakan || ''; showModal('moveModal');
+  const manual = p.statusSumber === 'manual';
+  $('mvStatus').value = manual ? p.statusPergerakan : 'AUTO';
+  $('mvCatatan').value = manual ? (p.catatanPergerakan || '') : '';
+  $('mvHint').textContent = manual
+    ? 'Status ini dikemaskini secara manual hari ini. Pilih "Ikut planner" untuk kembali kepada status automatik.'
+    : 'Status semasa (automatik daripada planner): ' + (p.statusPergerakan || '-') + (p.catatanPergerakan ? ' · ' + p.catatanPergerakan : '') + '. Pilih status lain hanya jika ada perubahan.';
+  onMvStatus(); showModal('moveModal');
+}
+function onMvStatus() {
+  const auto = $('mvStatus').value === 'AUTO';
+  $('mvCatatan').disabled = auto; $('mvEmail').disabled = auto;
+  if (auto) { $('mvCatatan').value = ''; $('mvEmail').checked = false; }
 }
 function submitMovement() {
   const p = { namaPegawai: $('mvPegawai').value, status: $('mvStatus').value, catatan: $('mvCatatan').value.trim(), sendToPegawai: $('mvEmail').checked, editor: CURRENT_USER.nama, editorRole: CURRENT_USER.peranan };
-  gs('updateMovement', [p], () => { const o = DATA.pegawai.find(x => x.nama === p.namaPegawai); if (o) { o.statusPergerakan = p.status; o.catatanPergerakan = p.catatan; } closeModal('moveModal'); renderDaily(); showToast('Status dikemaskini'); }, $('btnSaveMv'));
+  gs('updateMovement', [p], r => { const o = DATA.pegawai.find(x => x.nama === p.namaPegawai); if (o) { o.statusPergerakan = r.status || p.status; o.catatanPergerakan = r.catatan != null ? r.catatan : p.catatan; o.statusSumber = r.sumber || 'manual'; } closeModal('moveModal'); renderDaily(); showToast(p.status === 'AUTO' ? 'Status kembali ikut planner' : 'Status dikemaskini'); }, $('btnSaveMv'));
 }
 function openPlannerAdd() {
   activePlannerId = null; $('plnTitle').textContent = 'Tambah Planner'; $('plnPegawai').value = CURRENT_USER.nama; $('plnPegawai').disabled = !isAdmin();
@@ -1005,7 +1065,7 @@ function openPlannerEdit(id) {
 function submitPlanner() {
   const masa = $('plnAllDay').checked ? 'Satu Hari' : getTimeRange('p');
   const p = { id: activePlannerId, namaPegawai: $('plnPegawai').value, tarikhMula: $('plnStart').value, tarikhTamat: $('plnEnd').value || $('plnStart').value, masa: masa, catatan: $('plnCatatan').value.trim(), lokasi: $('plnLokasi').value.trim(), editor: CURRENT_USER.nama, editorRole: CURRENT_USER.peranan };
-  gs(activePlannerId ? 'editPlanner' : 'addNewPlanner', [p], r => { upsert(DATA.planner, r.planner); closeModal('plannerModal'); renderMonthly(); renderHome(); showToast('Planner disimpan'); }, $('btnSavePln'));
+  gs(activePlannerId ? 'editPlanner' : 'addNewPlanner', [p], r => { upsert(DATA.planner, r.planner); closeModal('plannerModal'); renderMonthly(); renderHome(); showToast('Planner disimpan'); if (p.tarikhMula <= todayStr() && p.tarikhTamat >= todayStr()) refreshData(); }, $('btnSavePln'));
 }
 function deletePlanner() {
   if (!confirm('Padam planner ini?')) return;
@@ -1285,7 +1345,7 @@ function dlCSV(filename, rows) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' })); a.download = filename; a.click();
 }
 function exportMoveCSV() {
-  dlCSV('Pergerakan_EngHub_Penang_' + fmtDate(todayStr()).replace(/\//g, '-') + '.csv', [['Nama', 'Jawatan', 'Gred', 'Cawangan', 'Status', 'Catatan']].concat(DATA.pegawai.map(p => [p.nama, p.jawatan, p.gred, p.cawangan, p.statusPergerakan, p.catatanPergerakan])));
+  dlCSV('Pergerakan_EngHub_Penang_' + fmtDate(todayStr()).replace(/\//g, '-') + '.csv', [['Nama', 'Jawatan', 'Gred', 'Cawangan', 'Status', 'Catatan', 'Sumber']].concat(DATA.pegawai.map(p => [p.nama, p.jawatan, p.gred, p.cawangan, p.statusPergerakan, p.catatanPergerakan, SUMBER_TXT[p.statusSumber] || ''])));
 }
 function exportTasksCSV() {
   dlCSV('Tugasan_EngHub_Penang_' + fmtDate(todayStr()).replace(/\//g, '-') + '.csv', [['Tugasan', 'Pegawai', 'Cawangan', 'Mula', 'Deadline', 'Status', 'Keutamaan', 'Sumber']].concat(DATA.tugasan.map(t => [t.namaTask, t.assignee, t.cawangan, fmtDate(t.tarikhMula), fmtDate(t.deadline), t.status, t.keutamaan, t.sumber])));
