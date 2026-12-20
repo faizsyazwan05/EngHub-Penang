@@ -410,6 +410,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
         </div>
 
         <div class="card" id="topCard" style="margin-bottom:16px"></div>
+        <div class="card" id="gkjCard" style="margin-bottom:16px"></div>
         <div class="bento bento-4" id="myKpis" style="margin-bottom:16px"></div>
 
         <div class="bento bento-2">
@@ -739,6 +740,22 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
   <div class="macts"><button type="button" class="btn" onclick="closeModal('pengModal')">Batal</button><button type="button" class="btn btn-primary" id="btnSavePeng" onclick="submitPeng()">Simpan</button></div>
 </div></div>
 
+<!-- MODAL: PENGGANTIAN TUGAS KJ -->
+<div class="overlay hidden" id="gkjModal"><div class="modal">
+  <button type="button" class="close-x" onclick="closeModal('gkjModal')"><svg class="ic"><use href="#i-x"/></svg></button>
+  <h3 id="gkjTitle">Tetapkan Pengganti Ketua Jurutera</h3>
+  <input type="hidden" id="gkjId">
+  <div class="field"><label>Pegawai Pengganti</label><select id="gkjNama"></select></div>
+  <div class="row">
+    <div class="field"><label>Tarikh Dari</label><input type="date" id="gkjMula" onchange="syncEndDate('gkjMula','gkjTamat')"></div>
+    <div class="field"><label>Tarikh Hingga</label><input type="date" id="gkjTamat"></div>
+  </div>
+  <div class="field"><label>Sebab Ketiadaan KJ</label><select id="gkjSebab"><option>Cuti</option><option>Kursus</option><option>Mesyuarat Luar</option><option>Luar Negara</option><option>Lain-lain</option></select></div>
+  <div class="field"><label>Catatan (pilihan)</label><input type="text" id="gkjCatatan"></div>
+  <label class="ck" style="border:none;padding:4px 0"><input type="checkbox" id="gkjEmel" checked>Hantar e-mel kepada pegawai pengganti</label>
+  <div class="macts"><button type="button" class="btn btn-danger hidden" id="btnDelGkj" onclick="deleteGkj()">Padam</button><button type="button" class="btn" onclick="closeModal('gkjModal')">Batal</button><button type="button" class="btn btn-primary" id="btnSaveGkj" onclick="submitGkj()">Simpan</button></div>
+</div></div>
+
 <!-- MODAL: TUGASAN -->
 <div class="overlay hidden" id="taskModal"><div class="modal">
   <button type="button" class="close-x" onclick="closeModal('taskModal')"><svg class="ic"><use href="#i-x"/></svg></button>
@@ -1060,7 +1077,7 @@ function populateSelects() {
     names.map(n => '<label class="ck"><input type="checkbox" class="chk-peg" value="' + esc(n) + '" onchange="syncAllPeg()">' + esc(n) + '</label>').join('');
 }
 function renderAll() {
-  renderHome(); renderTop(); renderTasks(); renderDaily(); renderMonthly(); renderMeetings(); renderHub(); renderFolder(); updateBell();
+  renderHome(); renderTop(); renderGkj(); renderTasks(); renderDaily(); renderMonthly(); renderMeetings(); renderHub(); renderFolder(); updateBell();
 }
 
 /* TAB 1: UTAMA */
@@ -1122,6 +1139,40 @@ function renderTop() {
     (cur.length ? cur.map(e => '<div class="item"><div class="item-l"><div class="item-t"><span class="badge b-warn">' + esc(e.sebab) + '</span> ' + esc(fmtRange(e.tarikhMula, e.tarikhTamat)) + '</div><div class="item-s">' + (e.pemangku ? '<span>Pemangku: <b>' + esc(e.pemangku) + '</b></span>' : '') + (e.catatan ? '<span>' + esc(e.catatan) + '</span>' : '') + '</div></div>' +
     (isAdmin() ? '<div style="display:flex;gap:6px"><button type="button" class="btn btn-sm btn-ico" onclick="openPengEdit(\'' + e.id + '\')" title="Edit">' + ic('edit') + '</button><button type="button" class="btn btn-sm btn-ico btn-danger" onclick="deletePeng(\'' + e.id + '\')" title="Padam">' + ic('trash') + '</button></div>' : '') + '</div>').join('')
     : '<p class="muted" style="font-size:13px">Tiada makluman ketiadaan PKN Pulau Pinang hari ini.' + (up.length ? ' (' + up.length + ' makluman akan datang)' : '') + '</p>');
+}
+
+/* PENGGANTIAN TUGAS KETUA JURUTERA */
+const bolehGkj = () => isAdmin() || /pentadbiran/i.test(normCaw(CURRENT_USER.cawangan)) || /ketua jurutera/i.test(CURRENT_USER.peranan || '');
+function renderGkj() {
+  const td = todayStr(), list = DATA.gantiKJ || [], cur = list.filter(g => g.tarikhMula <= td && g.tarikhTamat >= td), up = list.filter(g => g.tarikhMula > td);
+  const kj = (DATA.pegawai || []).find(p => /ketua jurutera/i.test(p.peranan || ''));
+  const row = (g, now) => '<div class="item"' + (now ? ' style="border-left:3px solid var(--warn)"' : '') + '><div class="item-l"><div class="item-t">' + (now ? '<span class="badge b-warn">Sedang memangku</span> ' : '') + '<b>' + esc(g.pengganti) + '</b></div>' +
+    '<div class="item-s"><span>' + esc(fmtRange(g.tarikhMula, g.tarikhTamat)) + '</span><span>' + esc(g.sebab) + '</span>' + (g.catatan ? '<span>' + esc(g.catatan) + '</span>' : '') + '</div></div>' +
+    (bolehGkj() ? '<button type="button" class="btn btn-sm btn-ico" title="Ubah" onclick="openGkj(\'' + esc(g.id) + '\')">' + ic('edit') + '</button>' : '') + '</div>';
+  $('gkjCard').innerHTML = '<div class="card-h"><h3><svg class="ic"><use href="#i-user"/></svg>Penggantian Tugas Ketua Jurutera</h3>' +
+    (bolehGkj() ? '<button type="button" class="btn btn-sm btn-primary" onclick="openGkj()">+ Tetapkan Pengganti</button>' : '') + '</div>' +
+    (cur.length ? cur.map(g => row(g, true)).join('') : '<p class="muted" style="font-size:13px">' + (kj ? esc(kj.nama) + ' (Ketua Jurutera) bertugas seperti biasa hari ini.' : 'Tiada penggantian tugas Ketua Jurutera hari ini.') + '</p>') +
+    (up.length ? '<div class="ptn-jenis" style="margin-top:10px">Akan datang</div>' + up.slice(0, 4).map(g => row(g, false)).join('') : '');
+}
+function openGkj(id) {
+  const g = id ? (DATA.gantiKJ || []).find(x => x.id === id) : null;
+  $('gkjNama').innerHTML = '<option value="">— Pilih pegawai —</option>' + DATA.pegawai.filter(p => !/ketua jurutera/i.test(p.peranan || '')).map(p => '<option value="' + esc(p.nama) + '">' + esc(p.nama) + (p.gred ? ' (' + esc(p.gred) + ')' : '') + ' · ' + esc(cawKod(p.cawangan) || '') + '</option>').join('');
+  $('gkjId').value = g ? g.id : ''; $('gkjNama').value = g ? g.pengganti : '';
+  $('gkjMula').value = g ? g.tarikhMula : todayStr(); $('gkjTamat').value = g ? g.tarikhTamat : todayStr();
+  $('gkjSebab').value = g ? g.sebab : 'Cuti'; $('gkjCatatan').value = g ? g.catatan : ''; $('gkjEmel').checked = true;
+  $('gkjTitle').textContent = g ? 'Ubah Penggantian Tugas KJ' : 'Tetapkan Pengganti Ketua Jurutera';
+  $('btnDelGkj').classList.toggle('hidden', !g);
+  showModal('gkjModal');
+}
+function submitGkj() {
+  const d = { id: $('gkjId').value, pengganti: $('gkjNama').value, tarikhMula: $('gkjMula').value, tarikhTamat: $('gkjTamat').value || $('gkjMula').value, sebab: $('gkjSebab').value, catatan: $('gkjCatatan').value.trim(), emel: $('gkjEmel').checked };
+  if (!d.pengganti) return alert('Pilih pegawai pengganti.');
+  if (!d.tarikhMula) return alert('Isi tarikh.');
+  gs('saveGantiKJ', [tok(), d], r => { DATA.gantiKJ = r.gantiKJ; closeModal('gkjModal'); renderGkj(); showToast(d.emel ? 'Disimpan & e-mel dihantar kepada pengganti' : 'Disimpan'); }, $('btnSaveGkj'));
+}
+function deleteGkj() {
+  if (!confirm('Batalkan penggantian ini? Pegawai pengganti akan dimaklumkan.')) return;
+  gs('deleteGantiKJ', [tok(), $('gkjId').value], r => { DATA.gantiKJ = r.gantiKJ; closeModal('gkjModal'); renderGkj(); showToast('Penggantian dibatalkan'); }, $('btnDelGkj'));
 }
 
 function onNota() {

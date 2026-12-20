@@ -331,7 +331,7 @@ function getDashboardData(userNama) {
     cawanganList: Array.from(cawSet).sort((a, b) => _cawIdx_(a) - _cawIdx_(b)), pautan: pautan, jenisPautan: JENIS_PAUTAN, jenisFolder: JENIS_FOLDER, cawUmum: CAW_UMUM, cuti: cuti,
     cawanganInfo: CAWANGAN.map(c => ({ kod: c.kod, nama: c.nama })),
     nota: _getNota_(userNama), notif: _getNotif_(userNama),
-    pengurusan: _getAtasan_(), pemangku: _getPemangku_(),
+    pengurusan: _getAtasan_(), pemangku: _getPemangku_(), gantiKJ: (function () { try { return _senaraiGantiKJ_(); } catch (e) { return []; } })(),
     generatedAt: new Date().toISOString()
   };
 }
@@ -1060,6 +1060,70 @@ function janaKataLaluan(token, namaPegawai) {
     const temp = _tempPw_();
     _writeFields_(sh, f._row, { katalaluan: _simpanPw_(temp) });
     return { success: true, emel: emel, kataLaluan: temp, message: 'Kata laluan sementara dijana.' };
+  });
+}
+
+/* ================================================================== */
+/* PENGGANTIAN TUGAS KETUA JURUTERA                                    */
+/* ================================================================== */
+const SH_GANTI_KJ = 'Ganti KJ';
+const GANTI_HEADERS = ['ID', 'Pengganti', 'Tarikh Mula', 'Tarikh Tamat', 'Sebab', 'Catatan', 'Dicipta Oleh', 'Dicipta'];
+const _isKJ_ = f => /ketua jurutera/i.test(String(f.peranan || ''));
+const _bolehGantiKJ_ = f => _isAdminPeranan_(f.peranan) || _isPentadbiran_(f) || _isKJ_(f);
+function _senaraiGantiKJ_() {
+  const sh = _sheet_(SH_GANTI_KJ); if (!sh) return [];
+  const td = Utilities.formatDate(new Date(), TZ_MY, 'yyyy-MM-dd');
+  return _table_(sh).rows.map(r => {
+    const mula = _nd_(r.tarikhmula);
+    return { id: r.id || '', pengganti: _validNama_(r.pengganti), tarikhMula: mula, tarikhTamat: _nd_(r.tarikhtamat) || mula, sebab: r.sebab || 'Cuti', catatan: r.catatan || '', oleh: r.diciptaoleh || '' };
+  }).filter(g => g.id && g.pengganti && g.tarikhTamat >= td).sort((a, b) => a.tarikhMula.localeCompare(b.tarikhMula));
+}
+function _namaKJ_() { const p = _pegawaiSemua_().find(x => _isKJ_(x)); return p ? _validNama_(p.nama) : ''; }
+function saveGantiKJ(token, d) {
+  return _withLock_(() => {
+    const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+    if (!_bolehGantiKJ_(s.f)) return { success: false, message: 'Hanya admin, unit Pentadbiran atau Ketua Jurutera boleh menetapkan pengganti KJ.' };
+    d = d || {};
+    const nama = String(d.pengganti || '').trim();
+    if (!_pegawaiSemua_().some(p => _validNama_(p.nama) === nama)) return { success: false, message: 'Pilih pegawai pengganti.' };
+    const mula = _nd_(d.tarikhMula), tamat = _nd_(d.tarikhTamat) || mula;
+    if (!mula) return { success: false, message: 'Isi tarikh mula.' };
+    const e = _dateOrderError_(mula, tamat); if (e) return { success: false, message: e };
+    const lain = _senaraiGantiKJ_().find(g => g.id !== d.id && g.tarikhMula <= tamat && g.tarikhTamat >= mula);
+    if (lain) return { success: false, message: 'Tarikh bertindih dengan penggantian sedia ada (' + lain.pengganti + ', ' + _fmtDate_(lain.tarikhMula) + ' hingga ' + _fmtDate_(lain.tarikhTamat) + ').' };
+    const sh = _sheetBuat_(SH_GANTI_KJ, GANTI_HEADERS), me = _validNama_(s.f.nama);
+    const rec = { pengganti: nama, tarikhmula: _teks_(mula), tarikhtamat: _teks_(tamat), sebab: String(d.sebab || 'Cuti').slice(0, 60), catatan: String(d.catatan || '').trim().slice(0, 200) };
+    let id = d.id, lamaNama = '';
+    if (id) {
+      const row = _findRow_(sh, id); if (row < 0) return { success: false, message: 'Rekod tidak dijumpai.' };
+      lamaNama = _validNama_(_rowObj_(sh, row).pengganti);
+      _writeFields_(sh, row, rec);
+    } else { id = _newId_('GKJ'); Object.assign(rec, { id: id, diciptaoleh: me, dicipta: new Date().toISOString() }); _appendObj_(sh, rec); }
+    const tarikhTxt = mula === tamat ? _fmtDate_(mula) : _fmtDate_(mula) + ' hingga ' + _fmtDate_(tamat);
+    const kj = _namaKJ_();
+    const tajuk = 'Penggantian tugas Ketua Jurutera';
+    const mesej = nama + ' akan menggantikan tugas Ketua Jurutera pada ' + tarikhTxt + ' (' + rec.sebab + ').';
+    _notify_([nama].concat(kj ? [kj] : []), 'gantikj', tajuk, mesej, 'tab1', id, me);
+    if (d.emel !== false) {
+      _hantarEmel_([nama], 'Anda dilantik menggantikan tugas Ketua Jurutera (' + tarikhTxt + ')',
+        'Anda telah ditetapkan untuk menggantikan tugas Ketua Jurutera Negeri' + (kj ? ' (' + kj + ')' : '') + '.\n\nTarikh: ' + tarikhTxt + '\nSebab: ' + rec.sebab + (rec.catatan ? '\nCatatan: ' + rec.catatan : '') + '\nDitetapkan oleh: ' + me);
+      if (lamaNama && lamaNama !== nama) _hantarEmel_([lamaNama], 'Pembatalan penggantian tugas Ketua Jurutera', 'Penggantian tugas Ketua Jurutera pada ' + tarikhTxt + ' kini diserahkan kepada ' + nama + '. Anda tidak lagi perlu menggantikan tugas pada tarikh tersebut.');
+    }
+    return { success: true, gantiKJ: _senaraiGantiKJ_() };
+  });
+}
+function deleteGantiKJ(token, id) {
+  return _withLock_(() => {
+    const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+    if (!_bolehGantiKJ_(s.f)) return { success: false, message: 'Tiada kebenaran.' };
+    const sh = _sheet_(SH_GANTI_KJ), row = sh ? _findRow_(sh, id) : -1;
+    if (row < 0) return { success: false, message: 'Rekod tidak dijumpai.' };
+    const r = _rowObj_(sh, row), nama = _validNama_(r.pengganti), mula = _nd_(r.tarikhmula), tamat = _nd_(r.tarikhtamat) || mula;
+    sh.deleteRow(row);
+    const tarikhTxt = mula === tamat ? _fmtDate_(mula) : _fmtDate_(mula) + ' hingga ' + _fmtDate_(tamat);
+    _notify_([nama], 'gantikj', 'Penggantian tugas KJ dibatalkan', 'Penggantian tugas Ketua Jurutera pada ' + tarikhTxt + ' telah dibatalkan.', 'tab1', id, _validNama_(s.f.nama));
+    _hantarEmel_([nama], 'Pembatalan penggantian tugas Ketua Jurutera', 'Penggantian tugas Ketua Jurutera pada ' + tarikhTxt + ' telah dibatalkan.');
+    return { success: true, gantiKJ: _senaraiGantiKJ_() };
   });
 }
 
