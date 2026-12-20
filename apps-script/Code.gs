@@ -328,7 +328,7 @@ function getDashboardData(userNama) {
 
   return {
     pegawai: pegawai, tugasan: tugasan, mesyuarat: mesyuarat, planner: planner,
-    cawanganList: Array.from(cawSet).sort((a, b) => _cawIdx_(a) - _cawIdx_(b)), pautan: pautan, jenisPautan: JENIS_PAUTAN, cawUmum: CAW_UMUM, cuti: cuti,
+    cawanganList: Array.from(cawSet).sort((a, b) => _cawIdx_(a) - _cawIdx_(b)), pautan: pautan, jenisPautan: JENIS_PAUTAN, jenisFolder: JENIS_FOLDER, cawUmum: CAW_UMUM, cuti: cuti,
     cawanganInfo: CAWANGAN.map(c => ({ kod: c.kod, nama: c.nama })),
     nota: _getNota_(userNama), notif: _getNotif_(userNama),
     pengurusan: _getAtasan_(), pemangku: _getPemangku_(),
@@ -1067,6 +1067,7 @@ function janaKataLaluan(token, namaPegawai) {
 /* PAUTAN IKUT CAWANGAN & JENIS                                        */
 /* ================================================================== */
 const JENIS_PAUTAN = ['Dashboard Cawangan', 'Dashboard Kementerian', 'Pelaporan', 'Lain-lain'];
+const JENIS_FOLDER = ['Folder Kewangan', 'Folder Borang & Templat'];
 const CAW_UMUM = 'Umum (Semua Cawangan)';
 const PAUTAN_HEADERS = ['ID', 'Cawangan', 'Jenis', 'Jenis Lain', 'Nama Sub Dashboard', 'Link', 'Catatan', 'Dicipta Oleh', 'Dicipta'];
 
@@ -1093,7 +1094,7 @@ function _senaraiPautan_() {
     if (!d.id) { d.id = _newId_('PTN') + d._row; sh.getRange(d._row, idCol).setValue(d.id); }
     const caw = /^umum|^semua/i.test(String(d.cawangan || '')) || !String(d.cawangan || '').trim() ? CAW_UMUM : _normCaw_(d.cawangan);
     let jenis = String(d.jenis || '').trim();
-    if (JENIS_PAUTAN.indexOf(jenis) < 0) jenis = jenis ? 'Lain-lain' : 'Dashboard Cawangan';
+    if (JENIS_PAUTAN.indexOf(jenis) < 0 && JENIS_FOLDER.indexOf(jenis) < 0) jenis = jenis ? 'Lain-lain' : 'Dashboard Cawangan';
     return { id: d.id, cawangan: caw, jenis: jenis, jenisLain: String(d.jenislain || '').trim(), nama: d.namasubdashboard || d.nama || link, url: link, catatan: d.catatan || '', oleh: d.diciptaoleh || '' };
   }).filter(Boolean);
 }
@@ -1106,7 +1107,7 @@ function savePautan(token, d) {
     const caw = d.cawangan === CAW_UMUM ? CAW_UMUM : _normCaw_(d.cawangan);
     if (!caw) return { success: false, message: 'Pilih cawangan.' };
     if (!_bolehUrusPautan_(s.f, caw)) return { success: false, message: 'Anda hanya boleh menambah pautan untuk cawangan anda sendiri.' };
-    const jenis = JENIS_PAUTAN.indexOf(d.jenis) > -1 ? d.jenis : 'Lain-lain';
+    const jenis = JENIS_PAUTAN.indexOf(d.jenis) > -1 || JENIS_FOLDER.indexOf(d.jenis) > -1 ? d.jenis : 'Lain-lain';
     const jenisLain = jenis === 'Lain-lain' ? String(d.jenisLain || '').trim() : '';
     if (jenis === 'Lain-lain' && !jenisLain) return { success: false, message: 'Nyatakan jenis pautan.' };
     let url = String(d.url || '').trim();
