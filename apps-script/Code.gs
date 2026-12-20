@@ -1,0 +1,812 @@
+/**
+ * ============================================================================
+ * EngHub Penang — Code.gs (V1.4 Pulau Pinang)
+ * Bahagian Perkhidmatan Kejuruteraan Pulau Pinang, JKN Pulau Pinang
+ * ============================================================================
+ */
+
+const APP_NAME = 'EngHub Penang';
+const SHEET_ID = '1huvJznuTUMhZwiOWOUyKE9krU0mZnuTw07JQcVPxB9g';
+
+const SHEETS = {
+  PEGAWAI: 'Pegawai', TUGASAN: 'Tugasan', MESYUARAT: 'Mesyuarat',
+  PLANNER: 'Planner', DASHBOARD: 'Dashboard', NOTA: 'Nota',
+  CUTI: 'Cuti', NOTIF: 'Notifikasi', ATASAN: 'Pengurusan', PEMANGKU: 'Pemangku'
+};
+
+const STATUS_PERGERAKAN = [
+  'Belum Dikemaskini', 'Di Pejabat', 'WFH', 'Lawatan Tapak', 'Mesyuarat Luar',
+  'Kursus', 'Cuti', 'Cuti Sakit', 'Off (AM)', 'Off (PM)', 'Lain-lain'
+];
+
+const ATASAN_JAWATAN = ['Pengarah Kesihatan Negeri Pulau Pinang'];
+const ATASAN_SEBAB = ['Cuti', 'Kursus', 'Mesyuarat Luar', 'Luar Negara', 'Lain-lain'];
+const ATASAN_ALIAS = { 'pkn': ATASAN_JAWATAN[0], 'pkn pp': ATASAN_JAWATAN[0], 'pkn pulau pinang': ATASAN_JAWATAN[0] };
+
+// Cuti Umum Pulau Pinang (Disember 2026 – Disember 2027)
+const CUTI_PP = {
+  '2026-12-25': 'Hari Krismas',
+  '2027-01-01': 'Tahun Baru',
+  '2027-01-22': 'Thaipusam',
+  '2027-02-06': 'Tahun Baru Cina',
+  '2027-02-07': 'Tahun Baru Cina (Hari Kedua)',
+  '2027-02-08': 'Cuti Ganti Tahun Baru Cina',
+  '2027-02-25': 'Nuzul Al-Quran',
+  '2027-03-10': 'Hari Raya Aidilfitri',
+  '2027-03-11': 'Hari Raya Aidilfitri (Hari Kedua)',
+  '2027-05-01': 'Hari Pekerja',
+  '2027-05-17': 'Hari Raya Aidiladha',
+  '2027-05-20': 'Hari Wesak',
+  '2027-06-06': 'Awal Muharram',
+  '2027-06-07': 'Hari Keputeraan YDP Agong',
+  '2027-07-07': 'Hari Warisan George Town',
+  '2027-07-10': 'Hari Jadi TYT Pulau Pinang',
+  '2027-08-15': 'Maulidur Rasul',
+  '2027-08-31': 'Hari Kebangsaan',
+  '2027-09-16': 'Hari Malaysia',
+  '2027-10-28': 'Deepavali',
+  '2027-12-25': 'Hari Krismas'
+};
+
+/* ------------------------------------------------------------------ */
+/* WEB APP & AUTO-SETUP                                                */
+/* ------------------------------------------------------------------ */
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle(APP_NAME + ' · JKN Pulau Pinang')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
+}
+
+function setupBPKJPP() {
+  const ss = _ss_();
+  const make = (name, headers) => {
+    let sh = ss.getSheetByName(name);
+    if (!sh) {
+      sh = ss.insertSheet(name);
+      sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+      sh.setFrozenRows(1);
+    } else {
+      _ensureHeaders_(sh, headers);
+    }
+    return sh;
+  };
+
+  const shPeg = make(SHEETS.PEGAWAI, ['ID', 'Nama', 'Jawatan', 'Cawangan', 'Pengkhususan', 'Gred', 'Tel', 'Email', 'Kata Laluan', 'Peranan', 'Status Pergerakan', 'Catatan Pergerakan']);
+  const t = _table_(shPeg);
+  t.rows.forEach((r, idx) => {
+    const nama = String(r.nama || '').trim();
+    if (!nama || nama.toLowerCase() === '(kosong)') return;
+    const upd = {};
+    if (!r.id) upd.id = 'PGW' + String(idx + 1).padStart(3, '0');
+    if (!r.statuspergerakan) upd.statuspergerakan = 'Belum Dikemaskini';
+    if (Object.keys(upd).length) _writeFields_(shPeg, r._row, upd);
+  });
+
+  make(SHEETS.TUGASAN, ['id', 'namaTask', 'assignee', 'cawangan', 'tarikhMula', 'deadline', 'status', 'keutamaan', 'dicadangOleh', 'sumber', 'dicipta']);
+  make(SHEETS.MESYUARAT, ['id', 'jenis', 'aktiviti', 'tarikh', 'tarikhTamat', 'masa', 'pegawaiTerlibat', 'lokasi', 'cawangan', 'pencipta', 'rsvp', 'minitCurai']);
+  make(SHEETS.PLANNER, ['id', 'namaPegawai', 'tarikhMula', 'tarikhTamat', 'masa', 'catatan', 'lokasi', 'dicipta']);
+  make(SHEETS.DASHBOARD, ['Cawangan', 'Nama Sub Dashboard', 'Link']);
+  make(SHEETS.NOTA, ['nama', 'teks', 'dikemaskini']);
+  make(SHEETS.NOTIF, NOTIF_HEADERS);
+  make(SHEETS.ATASAN, ATASAN_HEADERS);
+  make(SHEETS.PEMANGKU, ['jawatan', 'nama']);
+  make(SHEETS.CUTI, ['tarikh', 'keterangan']);
+
+  isiCutiPenang();
+  console.log('Setup EngHub Penang selesai.');
+}
+
+function isiCutiPenang() {
+  const ss = _ss_();
+  let sh = ss.getSheetByName(SHEETS.CUTI);
+  if (!sh) {
+    sh = ss.insertSheet(SHEETS.CUTI);
+    sh.getRange(1, 1, 1, 2).setValues([['tarikh', 'keterangan']]);
+    sh.setFrozenRows(1);
+  }
+  const sediaAda = new Set(_table_(sh).rows.map(r => _nd_(r.tarikh)).filter(Boolean));
+  const baharu = Object.keys(CUTI_PP)
+    .filter(d => !sediaAda.has(d))
+    .map(d => [d, CUTI_PP[d]]);
+  if (baharu.length) {
+    sh.getRange(sh.getLastRow() + 1, 1, baharu.length, 2).setValues(baharu);
+  }
+  console.log('Cuti ditambah: ' + baharu.length);
+}
+
+/* ------------------------------------------------------------------ */
+/* HELPER UMUM & SHEET                                                 */
+/* ------------------------------------------------------------------ */
+function _norm_(s) { return String(s == null ? '' : s).toLowerCase().replace(/\s+/g, ''); }
+function _normCaw_(c) {
+  const s = String(c || '').trim();
+  if (/kawalselia\s*fasiliti|\bckf\b/i.test(s)) return 'Cawangan Kawalselia Fasiliti';
+  return s;
+}
+function _isAdmin_(role) {
+  const r = String(role || '').toLowerCase();
+  return r.indexOf('admin') > -1 || r.indexOf('ketua jurutera') > -1;
+}
+function _newId_(prefix) {
+  return prefix + Utilities.formatDate(new Date(), 'GMT+8', 'yyMMddHHmmss') + Math.floor(100 + Math.random() * 900);
+}
+function _json_(s, def) {
+  try { const v = JSON.parse(s); return (v === null || v === undefined) ? def : v; } catch (e) { return def; }
+}
+function _nd_(s) {
+  s = String(s || '').trim();
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return m[1] + '-' + m[2] + '-' + m[3];
+  m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);
+  if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+  return s;
+}
+function _fmtDate_(s) {
+  const m = String(_nd_(s) || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? m[3] + '/' + m[2] + '/' + m[1] : String(s || '');
+}
+function _dateOrderError_(mula, tamat) {
+  mula = _nd_(mula); tamat = _nd_(tamat);
+  return (mula && tamat && tamat < mula) ? 'Tarikh tamat tidak boleh sebelum tarikh mula.' : '';
+}
+function _withLock_(fn) {
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(15000); } catch (e) { return { success: false, message: 'Sistem sibuk. Sila cuba sekali lagi.' }; }
+  try { return fn(); }
+  catch (err) { return { success: false, message: 'Ralat: ' + err.message }; }
+  finally { try { lock.releaseLock(); } catch (x) {} }
+}
+
+function _ss_() { return SpreadsheetApp.openById(SHEET_ID); }
+function _sheet_(name) { try { return _ss_().getSheetByName(name); } catch (e) { return null; } }
+function _headers_(sh) {
+  const lc = Math.max(sh.getLastColumn(), 1);
+  return sh.getRange(1, 1, 1, lc).getDisplayValues()[0].map(h => String(h).trim());
+}
+function _ensureHeaders_(sh, wanted) {
+  const hdr = _headers_(sh), have = hdr.map(_norm_);
+  let changed = false;
+  wanted.forEach(w => {
+    if (have.indexOf(_norm_(w)) > -1) return;
+    let i = hdr.findIndex(h => h === '');
+    if (i === -1) { hdr.push(''); have.push(''); i = hdr.length - 1; }
+    hdr[i] = w; have[i] = _norm_(w); changed = true;
+  });
+  if (changed) sh.getRange(1, 1, 1, hdr.length).setValues([hdr]);
+}
+function _table_(sh) {
+  if (!sh) return { keys: [], rows: [] };
+  const lr = sh.getLastRow(), lc = Math.max(sh.getLastColumn(), 1);
+  if (lr < 1) return { keys: [], rows: [] };
+  const vals = sh.getRange(1, 1, lr, lc).getDisplayValues();
+  const keys = vals[0].map(_norm_), rows = [];
+  for (let i = 1; i < vals.length; i++) {
+    const r = vals[i];
+    if (r.join('').trim() === '') continue;
+    const o = { _row: i + 1 };
+    keys.forEach((k, j) => { if (k) o[k] = r[j]; });
+    rows.push(o);
+  }
+  return { keys: keys, rows: rows };
+}
+function _rowObj_(sh, row) {
+  const keys = _headers_(sh).map(_norm_);
+  const v = sh.getRange(row, 1, 1, keys.length).getDisplayValues()[0];
+  const o = { _row: row };
+  keys.forEach((k, i) => { if (k) o[k] = v[i]; });
+  return o;
+}
+function _idCol_(sh) { const i = _headers_(sh).map(_norm_).indexOf('id'); return i < 0 ? 1 : i + 1; }
+function _findRow_(sh, id) {
+  const lr = sh.getLastRow();
+  if (lr < 2) return -1;
+  const v = sh.getRange(1, _idCol_(sh), lr, 1).getValues();
+  for (let i = 1; i < v.length; i++) { if (String(v[i][0]) === String(id)) return i + 1; }
+  return -1;
+}
+function _writeFields_(sh, row, obj) {
+  const keys = _headers_(sh).map(_norm_);
+  const rng = sh.getRange(row, 1, 1, keys.length);
+  const cur = rng.getValues()[0];
+  keys.forEach((k, i) => { if (k && Object.prototype.hasOwnProperty.call(obj, k)) cur[i] = obj[k]; });
+  rng.setValues([cur]);
+}
+function _appendObj_(sh, obj) {
+  const keys = _headers_(sh).map(_norm_);
+  sh.appendRow(keys.map(k => (k && obj[k] !== undefined && obj[k] !== null) ? obj[k] : ''));
+}
+function _cutiMap_() {
+  const o = Object.assign({}, CUTI_PP);
+  _table_(_sheet_(SHEETS.CUTI)).rows.forEach(r => {
+    const d = _nd_(r.tarikh);
+    if (d) o[d] = r.keterangan || r.nama || 'Cuti Umum';
+  });
+  return o;
+}
+
+/* ------------------------------------------------------------------ */
+/* PEMETAAN REKOD                                                      */
+/* ------------------------------------------------------------------ */
+function _validNama_(s) {
+  const n = String(s || '').trim();
+  return n && n.toLowerCase() !== '(kosong)' && n.toLowerCase() !== 'kosong' ? n : '';
+}
+function _mapPegawai_(p) {
+  return {
+    id: p.id || '', nama: _validNama_(p.nama || p.name), jawatan: String(p.jawatan || '').trim(),
+    gred: String(p.gred || '').trim(), cawangan: _normCaw_(p.cawangan || p.unit || 'Lain-lain'),
+    tel: String(p.tel || '').trim(), pengkhususan: String(p.pengkhususan || '').trim(),
+    statusPergerakan: p.statuspergerakan || p.status || 'Belum Dikemaskini',
+    catatanPergerakan: p.catatanpergerakan || p.catatan || '',
+    email: String(p.email || p.emel || '').trim(),
+    peranan: String(p.peranan || p.jawatan || 'Pegawai').trim()
+  };
+}
+function _mapTask_(t) {
+  return {
+    id: t.id || '', namaTask: t.namatask || t.namatugasan || t.tugasan || '',
+    assignee: t.assignee || t.pegawai || '', cawangan: _normCaw_(t.cawangan || t.unit || ''),
+    tarikhMula: _nd_(t.tarikhmula), deadline: _nd_(t.deadline || t.tarikhakhir),
+    status: t.status || 'To-Do', keutamaan: t.keutamaan || 'Sederhana',
+    dicadangOleh: t.dicadangoleh || t.pencipta || '', sumber: t.sumber || 'Tugasan Sendiri',
+    dicipta: t.dicipta || ''
+  };
+}
+function _mapMeeting_(m) {
+  const tarikh = _nd_(m.tarikh || m.tarikhmula);
+  return {
+    id: m.id || '', jenis: String(m.jenis || 'Mesyuarat').trim() || 'Mesyuarat',
+    aktiviti: m.aktiviti || m.program || '', tarikh: tarikh,
+    tarikhTamat: _nd_(m.tarikhtamat) || tarikh, masa: m.masa || '',
+    pegawaiTerlibat: m.pegawaiterlibat || m.pegawai || '', lokasi: m.lokasi || '',
+    pencipta: m.pencipta || '', cawangan: _normCaw_(m.cawangan || m.unit || 'Semua Cawangan'),
+    rsvp: (function () { const o = _json_(m.rsvp, {}); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; })(),
+    minit: (function () { const a = _json_(m.minitcurai, []); return Array.isArray(a) ? a : []; })()
+  };
+}
+function _mapPlanner_(p) {
+  const mula = _nd_(p.tarikhmula);
+  return {
+    id: p.id || '', namaPegawai: String(p.namapegawai || '').trim(), tarikhMula: mula,
+    tarikhTamat: _nd_(p.tarikhtamat) || mula, masa: p.masa || '', catatan: p.catatan || '',
+    lokasi: p.lokasi || '', dicipta: p.dicipta || ''
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* DATA UTAMA                                                          */
+/* ------------------------------------------------------------------ */
+function getDashboardData(userNama) {
+  const pegawai = _table_(_sheet_(SHEETS.PEGAWAI)).rows.map(_mapPegawai_).filter(p => p.nama);
+  const tugasan = _table_(_sheet_(SHEETS.TUGASAN)).rows.map(_mapTask_).filter(t => t.id || t.namaTask);
+  const mesyuarat = _table_(_sheet_(SHEETS.MESYUARAT)).rows.map(_mapMeeting_).filter(m => m.aktiviti);
+  const planner = _table_(_sheet_(SHEETS.PLANNER)).rows.map(_mapPlanner_).filter(p => p.namaPegawai);
+
+  const cawSet = new Set(pegawai.map(p => p.cawangan).filter(Boolean));
+  const subDash = {};
+  _table_(_sheet_(SHEETS.DASHBOARD)).rows.forEach(d => {
+    const caw = _normCaw_(d.cawangan || d.unit || 'Umum');
+    const nama = d.namasubdashboard || d.nama || '';
+    let link = String(d.link || d.pautan || '').trim();
+    if (!link) return;
+    cawSet.add(caw);
+    if (!subDash[caw]) subDash[caw] = { label: caw, dashboards: [] };
+    link = link.replace(/([?&])authuser=\d+&?/, '$1').replace(/[?&]$/, '');
+    if (!subDash[caw].dashboards.some(x => x.url === link)) subDash[caw].dashboards.push({ label: nama || link, url: link });
+  });
+
+  return {
+    pegawai: pegawai, tugasan: tugasan, mesyuarat: mesyuarat, planner: planner,
+    cawanganList: Array.from(cawSet), subDashboard: subDash, cuti: _cutiMap_(),
+    nota: _getNota_(userNama), notif: _getNotif_(userNama),
+    pengurusan: _getAtasan_(), pemangku: _getPemangku_(),
+    generatedAt: new Date().toISOString()
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* NOTA PERIBADI                                                       */
+/* ------------------------------------------------------------------ */
+function _getNota_(nama) {
+  const sh = _sheet_(SHEETS.NOTA);
+  if (!sh || !nama) return '';
+  const r = _table_(sh).rows.find(x => (x.nama || '').trim() === nama);
+  return r ? (r.teks || '') : '';
+}
+function saveNota(nama, teks) {
+  return _withLock_(() => {
+    if (!nama) return { success: false, message: 'Pengguna tidak sah.' };
+    teks = String(teks || '').slice(0, 20000);
+    const ss = _ss_();
+    let sh = ss.getSheetByName(SHEETS.NOTA);
+    if (!sh) { sh = ss.insertSheet(SHEETS.NOTA); sh.getRange(1, 1, 1, 3).setValues([['nama', 'teks', 'dikemaskini']]); sh.setFrozenRows(1); }
+    const row = _table_(sh).rows.find(r => (r.nama || '').trim() === nama);
+    const now = new Date().toISOString();
+    if (row) _writeFields_(sh, row._row, { teks: teks, dikemaskini: now });
+    else _appendObj_(sh, { nama: nama, teks: teks, dikemaskini: now });
+    return { success: true };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* NOTIFIKASI                                                          */
+/* ------------------------------------------------------------------ */
+const NOTIF_HEADERS = ['id', 'penerima', 'jenis', 'tajuk', 'mesej', 'tab', 'rujukan', 'dicipta', 'dibaca'];
+function _notifSheet_() {
+  const ss = _ss_();
+  let sh = ss.getSheetByName(SHEETS.NOTIF);
+  if (!sh) { sh = ss.insertSheet(SHEETS.NOTIF); sh.getRange(1, 1, 1, NOTIF_HEADERS.length).setValues([NOTIF_HEADERS]); sh.setFrozenRows(1); }
+  return sh;
+}
+function _notify_(list, jenis, tajuk, mesej, tab, rujukan, exclude) {
+  try {
+    const names = Array.from(new Set((list || []).map(s => String(s || '').trim()).filter(n => n && n !== String(exclude || '').trim())));
+    if (!names.length) return;
+    const sh = _notifSheet_(), now = new Date().toISOString();
+    const rows = names.map(n => ['NTF' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), n, jenis, tajuk, String(mesej || '').slice(0, 300), tab || '', rujukan || '', now, '']);
+    sh.getRange(sh.getLastRow() + 1, 1, rows.length, NOTIF_HEADERS.length).setValues(rows);
+  } catch (e) { console.error('Notifikasi gagal: ' + e.message); }
+}
+function _invitedNames_(pt) {
+  pt = String(pt || '');
+  if (pt === 'Semua Pegawai') return _table_(_sheet_(SHEETS.PEGAWAI)).rows.map(_mapPegawai_).map(p => p.nama).filter(Boolean);
+  return pt.split(',').map(s => s.trim()).filter(Boolean);
+}
+function _getNotif_(nama) {
+  const sh = _sheet_(SHEETS.NOTIF);
+  if (!sh || !nama) return [];
+  const lr = sh.getLastRow(); if (lr < 2) return [];
+  const start = Math.max(2, lr - 399);
+  const vals = sh.getRange(start, 1, lr - start + 1, NOTIF_HEADERS.length).getDisplayValues();
+  const out = [];
+  for (let i = vals.length - 1; i >= 0 && out.length < 60; i--) {
+    const r = vals[i];
+    if (r[1] !== nama) continue;
+    out.push({ id: r[0], jenis: r[2], tajuk: r[3], mesej: r[4], tab: r[5], rujukan: r[6], dicipta: r[7], dibaca: r[8] === 'Y' });
+  }
+  return out;
+}
+function getNotifications(nama) { return { notif: _getNotif_(nama) }; }
+function markNotifRead(nama, ids) {
+  return _withLock_(() => {
+    const sh = _sheet_(SHEETS.NOTIF); if (!sh) return { success: true };
+    const lr = sh.getLastRow(); if (lr < 2) return { success: true };
+    const start = Math.max(2, lr - 399), n = lr - start + 1;
+    const v = sh.getRange(start, 1, n, NOTIF_HEADERS.length).getValues();
+    const set = ids === 'all' ? null : new Set(ids || []);
+    let changed = false;
+    const col = v.map(r => { if (r[1] === nama && r[8] !== 'Y' && (set === null || set.has(r[0]))) { changed = true; return ['Y']; } return [r[8]]; });
+    if (changed) sh.getRange(start, 9, n, 1).setValues(col);
+    return { success: true };
+  });
+}
+function bersihNotifikasi() {
+  const sh = _sheet_(SHEETS.NOTIF); if (!sh) return;
+  const lr = sh.getLastRow(); if (lr < 2) return;
+  const cutoff = Date.now() - 45 * 864e5, col = sh.getRange(2, 8, lr - 1, 1).getValues();
+  let n = 0; while (n < col.length && new Date(col[n][0]).getTime() < cutoff) n++;
+  if (n > 0) sh.deleteRows(2, n);
+}
+
+/* ------------------------------------------------------------------ */
+/* PENGURUSAN ATASAN (PKN Pulau Pinang)                                */
+/* ------------------------------------------------------------------ */
+const ATASAN_HEADERS = ['id', 'jawatan', 'sebab', 'tarikhMula', 'tarikhTamat', 'pemangku', 'catatan', 'dicipta', 'diciptaOleh'];
+function _atasanSheet_() {
+  const ss = _ss_();
+  let sh = ss.getSheetByName(SHEETS.ATASAN);
+  if (!sh) { sh = ss.insertSheet(SHEETS.ATASAN); sh.getRange(1, 1, 1, ATASAN_HEADERS.length).setValues([ATASAN_HEADERS]); sh.setFrozenRows(1); }
+  return sh;
+}
+function _getPemangku_() {
+  const out = {}; ATASAN_JAWATAN.forEach(j => { out[j] = []; });
+  const sh = _sheet_(SHEETS.PEMANGKU); if (!sh) return out;
+  _table_(sh).rows.forEach(r => {
+    const key = String(r.jawatan || '').trim().toLowerCase();
+    const full = ATASAN_JAWATAN.find(j => j.toLowerCase() === key) || ATASAN_ALIAS[key];
+    const nama = String(r.nama || '').trim();
+    if (full && nama && out[full].indexOf(nama) < 0) out[full].push(nama);
+  });
+  return out;
+}
+function _mapAtasan_(a) {
+  const mula = _nd_(a.tarikhmula);
+  return { id: a.id || '', jawatan: a.jawatan || '', sebab: a.sebab || 'Lain-lain', tarikhMula: mula, tarikhTamat: _nd_(a.tarikhtamat) || mula, pemangku: a.pemangku || '', catatan: a.catatan || '', diciptaOleh: a.diciptaoleh || '' };
+}
+function _getAtasan_() {
+  const sh = _sheet_(SHEETS.ATASAN); if (!sh) return [];
+  const td = Utilities.formatDate(new Date(), 'Asia/Kuala_Lumpur', 'yyyy-MM-dd');
+  return _table_(sh).rows.map(_mapAtasan_).filter(e => e.id && e.tarikhTamat >= td).sort((a, b) => a.tarikhMula.localeCompare(b.tarikhMula));
+}
+function _atasanSemak_(d) {
+  if (!_isAdmin_(d.editorRole)) return 'Hanya admin / Ketua Jurutera boleh mengurus maklumat pengurusan atasan.';
+  if (ATASAN_JAWATAN.indexOf(d.jawatan) < 0) return 'Jawatan tidak sah.';
+  if (ATASAN_SEBAB.indexOf(d.sebab) < 0) return 'Sebab tidak sah.';
+  if (!d.tarikhMula) return 'Tarikh mula diperlukan.';
+  return _dateOrderError_(d.tarikhMula, d.tarikhTamat || d.tarikhMula) || '';
+}
+function _atasanRingkas_(r) {
+  const tamat = r.tarikhTamat || r.tarikhMula;
+  const tarikhTxt = tamat === r.tarikhMula ? _fmtDate_(r.tarikhMula) : _fmtDate_(r.tarikhMula) + ' hingga ' + _fmtDate_(tamat);
+  return r.jawatan + ' · ' + r.sebab + ' · ' + tarikhTxt + (r.pemangku ? ' · Pemangku: ' + r.pemangku : '');
+}
+function _semuaPegawaiNama_() { return _table_(_sheet_(SHEETS.PEGAWAI)).rows.map(_mapPegawai_).map(p => p.nama).filter(Boolean); }
+function _atasanEmail_(r, tindakan) {
+  try {
+    const emails = Array.from(new Set(_table_(_sheet_(SHEETS.PEGAWAI)).rows.map(_mapPegawai_).map(p => p.email).filter(e => e && e.indexOf('@') > -1)));
+    if (!emails.length) return;
+    const tamat = r.tarikhTamat || r.tarikhMula;
+    const tarikhTxt = tamat === r.tarikhMula ? _fmtDate_(r.tarikhMula) : _fmtDate_(r.tarikhMula) + ' hingga ' + _fmtDate_(tamat);
+    const msg = 'Salam Sejahtera,\n\nMakluman ' + tindakan + ' pengurusan atasan:\n\nJawatan: ' + r.jawatan + '\nSebab: ' + r.sebab +
+      '\nTarikh: ' + tarikhTxt + '\nPegawai Pemangku: ' + (r.pemangku || '-') +
+      (r.catatan ? '\nCatatan: ' + r.catatan : '') + '\n\nMakluman ini dimasukkan melalui ' + APP_NAME + '.\n\nTerima kasih.';
+    MailApp.sendEmail({ bcc: emails.join(','), subject: 'Makluman: ' + r.jawatan + ' – ' + r.sebab + ' (' + _fmtDate_(r.tarikhMula) + ')', body: msg, name: APP_NAME });
+  } catch (e) { console.error('Emel pengurusan atasan gagal: ' + e.message); }
+}
+function addPengurusan(d) {
+  return _withLock_(() => {
+    const err = _atasanSemak_(d); if (err) return { success: false, message: err };
+    const sh = _atasanSheet_();
+    _appendObj_(sh, { id: _newId_('ATS'), jawatan: d.jawatan, sebab: d.sebab, tarikhmula: d.tarikhMula, tarikhtamat: d.tarikhTamat || d.tarikhMula, pemangku: String(d.pemangku || '').trim().slice(0, 120), catatan: String(d.catatan || '').trim().slice(0, 200), dicipta: new Date().toISOString(), diciptaoleh: d.editor || '' });
+    const out = _mapAtasan_(_rowObj_(sh, sh.getLastRow()));
+    _notify_(_semuaPegawaiNama_(), 'atasan', 'Pengurusan atasan: ' + out.sebab, _atasanRingkas_(out), 'tab1', out.id, d.editor);
+    if (d.sendEmail) _atasanEmail_(out, 'baharu');
+    return { success: true, atasan: out, message: d.sendEmail ? 'Disimpan & e-mel dihantar.' : 'Disimpan.' };
+  });
+}
+function editPengurusan(d) {
+  return _withLock_(() => {
+    const err = _atasanSemak_(d); if (err) return { success: false, message: err };
+    const sh = _atasanSheet_(), row = _findRow_(sh, d.id);
+    if (row < 0) return { success: false, message: 'Rekod tidak dijumpai.' };
+    _writeFields_(sh, row, { jawatan: d.jawatan, sebab: d.sebab, tarikhmula: d.tarikhMula, tarikhtamat: d.tarikhTamat || d.tarikhMula, pemangku: String(d.pemangku || '').trim().slice(0, 120), catatan: String(d.catatan || '').trim().slice(0, 200) });
+    const out = _mapAtasan_(_rowObj_(sh, row));
+    _notify_(_semuaPegawaiNama_(), 'atasan', 'Pengurusan atasan dikemas kini', _atasanRingkas_(out), 'tab1', out.id, d.editor);
+    if (d.sendEmail) _atasanEmail_(out, 'kemas kini');
+    return { success: true, atasan: out, message: d.sendEmail ? 'Dikemas kini & e-mel dihantar.' : 'Dikemas kini.' };
+  });
+}
+function deletePengurusan(id, user, role) {
+  return _withLock_(() => {
+    if (!_isAdmin_(role)) return { success: false, message: 'Hanya admin boleh memadam.' };
+    const sh = _atasanSheet_(), row = _findRow_(sh, id);
+    if (row < 0) return { success: false, message: 'Rekod tidak dijumpai.' };
+    const cur = _mapAtasan_(_rowObj_(sh, row));
+    sh.deleteRow(row);
+    _notify_(_semuaPegawaiNama_(), 'atasan', 'Pengurusan atasan dibatalkan', 'Dibatalkan: ' + _atasanRingkas_(cur), 'tab1', '', user);
+    return { success: true };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* TUGASAN                                                             */
+/* ------------------------------------------------------------------ */
+function addNewTask(d) {
+  return _withLock_(() => {
+    if (!d.namaTask || !d.assignee || !d.deadline) return { success: false, message: 'Lengkapkan nama tugasan dan tarikh akhir.' };
+    if (_dateOrderError_(d.tarikhMula, d.deadline)) return { success: false, message: 'Deadline tidak boleh sebelum tarikh mula.' };
+    const sh = _sheet_(SHEETS.TUGASAN); if (!sh) throw new Error('Sheet Tugasan tidak dijumpai. Jalankan setupBPKJPP().');
+    const rec = { id: _newId_('TSK'), namatask: d.namaTask, assignee: d.assignee, cawangan: _normCaw_(d.cawangan || ''), tarikhmula: d.tarikhMula || '', deadline: d.deadline, status: 'To-Do', keutamaan: d.keutamaan || 'Sederhana', dicipta: new Date().toISOString(), dicadangoleh: d.dicadangOleh || '', sumber: d.sumber || 'Tugasan Sendiri' };
+    _appendObj_(sh, rec);
+    const row = sh.getLastRow();
+    _notify_([rec.assignee], 'tugas_baru', 'Tugasan baharu', (rec.dicadangoleh || 'Seseorang') + ' menugaskan: ' + rec.namatask + ' (deadline ' + _fmtDate_(rec.deadline) + ')', 'tab2', rec.id, rec.dicadangoleh);
+    if (d.sendEmail && String(rec.assignee).trim() !== String(rec.dicadangoleh).trim()) {
+      try {
+        const peg = _table_(_sheet_(SHEETS.PEGAWAI)).rows.map(_mapPegawai_).find(p => p.nama === rec.assignee);
+        if (peg && peg.email && peg.email.indexOf('@') > -1) {
+          MailApp.sendEmail(peg.email, 'Tugasan Baharu ' + APP_NAME + ': ' + rec.namatask,
+            'Salam Sejahtera,\n\nAnda menerima tugasan baharu daripada ' + rec.dicadangoleh + ':\n\nTugasan: ' + rec.namatask + '\nSumber: ' + rec.sumber + '\nDeadline: ' + _fmtDate_(rec.deadline) + '\nKeutamaan: ' + rec.keutamaan + '\n\nSila log masuk ke ' + APP_NAME + '.\n\nTerima kasih.');
+        }
+      } catch (e) { console.error('Emel tugasan gagal: ' + e.message); }
+    }
+    return { success: true, task: _mapTask_(_rowObj_(sh, row)) };
+  });
+}
+function _canManageTask_(cur, user, role) {
+  return _isAdmin_(role) || (cur.dicadangoleh || '') === user || ((cur.assignee || '') === user && (cur.sumber || '') === 'Tugasan Sendiri');
+}
+function editTask(d) {
+  return _withLock_(() => {
+    const sh = _sheet_(SHEETS.TUGASAN); if (!sh) throw new Error('Sheet Tugasan tidak dijumpai.');
+    const row = _findRow_(sh, d.id); if (row < 0) return { success: false, message: 'Tugasan tidak dijumpai.' };
+    const cur = _rowObj_(sh, row);
+    if (!_canManageTask_(cur, d.editor, d.editorRole)) return { success: false, message: 'Anda tidak dibenarkan mengedit tugasan ini.' };
+    if (!d.namaTask || !d.deadline) return { success: false, message: 'Lengkapkan nama tugasan dan tarikh akhir.' };
+    if (_dateOrderError_(d.tarikhMula, d.deadline)) return { success: false, message: 'Deadline tidak boleh sebelum tarikh mula.' };
+    _writeFields_(sh, row, { namatask: d.namaTask, tarikhmula: d.tarikhMula || '', deadline: d.deadline, keutamaan: d.keutamaan || 'Sederhana', sumber: d.sumber || cur.sumber });
+    _notify_([cur.assignee], 'tugas_edit', 'Tugasan dikemas kini', d.editor + ' mengemas kini: ' + d.namaTask + ' (deadline ' + _fmtDate_(d.deadline) + ')', 'tab2', d.id, d.editor);
+    return { success: true, task: _mapTask_(_rowObj_(sh, row)) };
+  });
+}
+function deleteTask(id, user, role) {
+  return _withLock_(() => {
+    const sh = _sheet_(SHEETS.TUGASAN), row = sh ? _findRow_(sh, id) : -1;
+    if (row < 0) return { success: false, message: 'Tugasan tidak dijumpai.' };
+    const cur = _rowObj_(sh, row);
+    if (!_canManageTask_(cur, user, role)) return { success: false, message: 'Anda tidak dibenarkan memadam tugasan ini.' };
+    _notify_([cur.assignee], 'tugas_padam', 'Tugasan dipadam', user + ' memadam tugasan: ' + (cur.namatask || ''), 'tab2', '', user);
+    sh.deleteRow(row);
+    return { success: true };
+  });
+}
+function updateTaskStatus(id, status, user, role) {
+  return _withLock_(() => {
+    if (['To-Do', 'In-Progress', 'Completed'].indexOf(status) < 0) return { success: false, message: 'Status tidak sah.' };
+    const sh = _sheet_(SHEETS.TUGASAN), row = sh ? _findRow_(sh, id) : -1;
+    if (row < 0) return { success: false, message: 'Tugasan tidak dijumpai.' };
+    const cur = _rowObj_(sh, row);
+    if (!(_isAdmin_(role) || cur.assignee === user || cur.dicadangoleh === user)) return { success: false, message: 'Tidak dibenarkan menukar status.' };
+    _writeFields_(sh, row, { status: status });
+    if (status !== cur.status && status !== 'To-Do') {
+      _notify_([cur.dicadangoleh, cur.assignee], 'tugas_status', status === 'Completed' ? 'Tugasan siap' : 'Tugasan sedang dijalankan', user + ' menukar status "' + (cur.namatask || '') + '" kepada ' + status, 'tab2', id, user);
+    }
+    return { success: true };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* PROGRAM (Mesyuarat, Kursus, Lawatan, Bengkel, Audit, Lain-lain)     */
+/* ------------------------------------------------------------------ */
+function sendMeetingEmails(jenis, aktiviti, tarikh, tarikhTamat, masa, lokasi, pegawaiTerlibat, pencipta) {
+  try {
+    const pList = _table_(_sheet_(SHEETS.PEGAWAI)).rows.map(_mapPegawai_);
+    let emails = pegawaiTerlibat === 'Semua Pegawai' ? pList.map(p => p.email) : pList.filter(p => String(pegawaiTerlibat || '').split(',').map(s => s.trim()).indexOf(p.nama) > -1).map(p => p.email);
+    emails = Array.from(new Set(emails.filter(e => e && e.indexOf('@') > -1)));
+    if (!emails.length) return;
+    const jn = jenis || 'Program';
+    const tTxt = (tarikhTamat && tarikhTamat !== tarikh) ? _fmtDate_(tarikh) + ' hingga ' + _fmtDate_(tarikhTamat) : _fmtDate_(tarikh);
+    MailApp.sendEmail({
+      bcc: emails.join(','),
+      subject: 'Jemputan ' + jn + ' ' + APP_NAME + ': ' + aktiviti,
+      body: 'Salam Sejahtera,\n\nAnda dijemput ke program berikut:\n\nJenis: ' + jn + '\nAktiviti: ' + aktiviti + '\nTarikh: ' + tTxt + '\nMasa: ' + (masa || '-') + '\nLokasi: ' + (lokasi || '-') + '\nOleh: ' + pencipta + '\n\nSila log masuk ke ' + APP_NAME + ' untuk membuat RSVP.\n\nTerima kasih.',
+      name: APP_NAME
+    });
+  } catch (e) { console.error('Emel program gagal: ' + e.message); }
+}
+function addNewMeeting(d) {
+  return _withLock_(() => {
+    if (!d.aktiviti || !d.tarikh) return { success: false, message: 'Lengkapkan nama program dan tarikh mula.' };
+    const err = _dateOrderError_(d.tarikh, d.tarikhTamat); if (err) return { success: false, message: err };
+    const sh = _sheet_(SHEETS.MESYUARAT); if (!sh) throw new Error('Sheet Mesyuarat tidak dijumpai.');
+    _ensureHeaders_(sh, ['jenis']);
+    const jenis = d.jenis || 'Mesyuarat';
+    _appendObj_(sh, { id: _newId_('MTG'), jenis: jenis, aktiviti: d.aktiviti, tarikh: d.tarikh, tarikhtamat: d.tarikhTamat || d.tarikh, masa: d.masa || '', pegawaiterlibat: d.pegawaiTerlibat || '', lokasi: d.lokasi || '', cawangan: _normCaw_(d.cawangan || 'Semua Cawangan'), pencipta: d.pencipta || '', rsvp: '{}', minitcurai: '[]' });
+    const row = sh.getLastRow();
+    _notify_(_invitedNames_(d.pegawaiTerlibat), 'mtg_baru', jenis + ' baharu', d.aktiviti + ' · ' + _fmtDate_(d.tarikh) + (d.masa ? ' · ' + d.masa : ''), 'tab4', '', d.pencipta);
+    if (d.sendEmail !== false) sendMeetingEmails(jenis, d.aktiviti, d.tarikh, d.tarikhTamat || d.tarikh, d.masa, d.lokasi, d.pegawaiTerlibat, d.pencipta);
+    return { success: true, meeting: _mapMeeting_(_rowObj_(sh, row)), message: d.sendEmail !== false ? 'Program ditambah & e-mel dihantar.' : 'Program ditambah.' };
+  });
+}
+function editMeeting(d) {
+  return _withLock_(() => {
+    const sh = _sheet_(SHEETS.MESYUARAT), row = sh ? _findRow_(sh, d.id) : -1;
+    if (row < 0) return { success: false, message: 'Program tidak dijumpai.' };
+    const cur = _rowObj_(sh, row);
+    if ((cur.pencipta || '') !== d.editor && !_isAdmin_(d.editorRole)) return { success: false, message: 'Hanya pencipta/admin boleh edit.' };
+    if (!d.aktiviti || !d.tarikh) return { success: false, message: 'Lengkapkan nama program dan tarikh mula.' };
+    const err = _dateOrderError_(d.tarikh, d.tarikhTamat); if (err) return { success: false, message: err };
+    _ensureHeaders_(sh, ['jenis']);
+    const jenis = d.jenis || cur.jenis || 'Mesyuarat';
+    _writeFields_(sh, row, { jenis: jenis, aktiviti: d.aktiviti, tarikh: d.tarikh, tarikhtamat: d.tarikhTamat || d.tarikh, masa: d.masa || '', pegawaiterlibat: d.pegawaiTerlibat || '', lokasi: d.lokasi || '', cawangan: _normCaw_(d.cawangan || 'Semua Cawangan') });
+    _notify_(_invitedNames_(d.pegawaiTerlibat), 'mtg_edit', jenis + ' dikemas kini', d.aktiviti + ' · ' + _fmtDate_(d.tarikh), 'tab4', d.id, d.editor);
+    return { success: true, meeting: _mapMeeting_(_rowObj_(sh, row)), message: 'Program dikemaskini.' };
+  });
+}
+function deleteMeeting(id, user, role) {
+  return _withLock_(() => {
+    const sh = _sheet_(SHEETS.MESYUARAT), row = sh ? _findRow_(sh, id) : -1;
+    if (row < 0) return { success: false, message: 'Program tidak dijumpai.' };
+    const cur = _rowObj_(sh, row);
+    if ((cur.pencipta || '') !== user && !_isAdmin_(role)) return { success: false, message: 'Hanya pencipta/admin boleh memadam.' };
+    _notify_(_invitedNames_(cur.pegawaiterlibat), 'mtg_batal', 'Program dibatalkan', (cur.aktiviti || '') + ' telah dipadam oleh ' + user, 'tab4', '', user);
+    sh.deleteRow(row);
+    return { success: true };
+  });
+}
+function updateRSVP(id, nama, status) {
+  return _withLock_(() => {
+    if (['Hadir', 'Tidak Hadir'].indexOf(status) < 0) return { success: false, message: 'Status tidak sah.' };
+    const sh = _sheet_(SHEETS.MESYUARAT), row = sh ? _findRow_(sh, id) : -1;
+    if (row < 0) return { success: false, message: 'Program tidak dijumpai.' };
+    const cur = _rowObj_(sh, row), o = _json_(cur.rsvp, {});
+    o[nama] = status;
+    _writeFields_(sh, row, { rsvp: JSON.stringify(o) });
+    if (cur.pencipta) _notify_([cur.pencipta], 'rsvp', 'RSVP: ' + status, nama + ' (' + status + '): ' + (cur.aktiviti || ''), 'tab4', id, nama);
+    return { success: true };
+  });
+}
+function saveMinitCurai(id, nama, text) {
+  return _withLock_(() => {
+    const sh = _sheet_(SHEETS.MESYUARAT), row = sh ? _findRow_(sh, id) : -1;
+    if (row < 0) return { success: false, message: 'Program tidak dijumpai.' };
+    const cur = _rowObj_(sh, row);
+    let arr = _json_(cur.minitcurai, []); if (!Array.isArray(arr)) arr = [];
+    arr = arr.filter(m => m.nama !== nama);
+    arr.push({ nama: nama, teks: String(text || '').slice(0, 8000), tarikh: new Date().toISOString() });
+    _writeFields_(sh, row, { minitcurai: JSON.stringify(arr) });
+    if (cur.pencipta) _notify_([cur.pencipta], 'minit', 'Minit curai diterima', nama + ' menghantar minit: ' + (cur.aktiviti || ''), 'tab4', id, nama);
+    return { success: true };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* PLANNER & PERGERAKAN HARIAN                                         */
+/* ------------------------------------------------------------------ */
+function addNewPlanner(p) {
+  return _withLock_(() => {
+    if (!p.namaPegawai || !p.tarikhMula) return { success: false, message: 'Pegawai dan tarikh mula diperlukan.' };
+    if (!_isAdmin_(p.editorRole) && p.editor !== p.namaPegawai) return { success: false, message: 'Planner hanya boleh ditambah untuk diri sendiri.' };
+    const tamat = p.tarikhTamat || p.tarikhMula, err = _dateOrderError_(p.tarikhMula, tamat);
+    if (err) return { success: false, message: err };
+    const sh = _sheet_(SHEETS.PLANNER); if (!sh) throw new Error('Sheet Planner tidak dijumpai.');
+    _appendObj_(sh, { id: _newId_('PLN'), namapegawai: p.namaPegawai, tarikhmula: p.tarikhMula, tarikhtamat: tamat, masa: p.masa || '', catatan: p.catatan || '', lokasi: p.lokasi || '', dicipta: new Date().toISOString() });
+    if (p.namaPegawai !== p.editor) _notify_([p.namaPegawai], 'planner', 'Planner ditambah untuk anda', p.editor + ' menambah: ' + (p.catatan || '') + ' (' + _fmtDate_(p.tarikhMula) + ')', 'tab3', '', p.editor);
+    return { success: true, planner: _mapPlanner_(_rowObj_(sh, sh.getLastRow())) };
+  });
+}
+function editPlanner(p) {
+  return _withLock_(() => {
+    const sh = _sheet_(SHEETS.PLANNER), row = sh ? _findRow_(sh, p.id) : -1;
+    if (row < 0) return { success: false, message: 'Data tidak dijumpai.' };
+    const cur = _rowObj_(sh, row);
+    if (!_isAdmin_(p.editorRole) && (cur.namapegawai || '').trim() !== p.editor) return { success: false, message: 'Hanya pemilik boleh mengedit.' };
+    const tamat = p.tarikhTamat || p.tarikhMula, err = _dateOrderError_(p.tarikhMula, tamat);
+    if (err) return { success: false, message: err };
+    _writeFields_(sh, row, { namapegawai: _isAdmin_(p.editorRole) ? p.namaPegawai : cur.namapegawai, tarikhmula: p.tarikhMula, tarikhtamat: tamat, masa: p.masa || '', catatan: p.catatan || '', lokasi: p.lokasi || '' });
+    return { success: true, planner: _mapPlanner_(_rowObj_(sh, row)) };
+  });
+}
+function deletePlannerItem(id, user, role) {
+  return _withLock_(() => {
+    const sh = _sheet_(SHEETS.PLANNER), row = sh ? _findRow_(sh, id) : -1;
+    if (row < 0) return { success: false, message: 'Data tidak dijumpai.' };
+    if (!_isAdmin_(role) && (_rowObj_(sh, row).namapegawai || '').trim() !== user) return { success: false, message: 'Hanya pemilik boleh memadam.' };
+    sh.deleteRow(row);
+    return { success: true };
+  });
+}
+
+function updateMovement(m) {
+  return _withLock_(() => {
+    const sh = _sheet_(SHEETS.PEGAWAI); if (!sh) throw new Error('Sheet Pegawai tidak dijumpai.');
+    if (STATUS_PERGERAKAN.indexOf(m.status) < 0) return { success: false, message: 'Status tidak sah.' };
+    if (!_isAdmin_(m.editorRole) && m.editor !== m.namaPegawai) return { success: false, message: 'Hanya boleh kemaskini status sendiri.' };
+    _ensureHeaders_(sh, ['Status Pergerakan', 'Catatan Pergerakan']);
+    const t = _table_(sh), raw = t.rows.find(r => _validNama_(r.nama || r.name) === String(m.namaPegawai).trim());
+    if (!raw) throw new Error('Nama pegawai tidak dijumpai.');
+    _writeFields_(sh, raw._row, { statuspergerakan: m.status, catatanpergerakan: m.catatan || '' });
+
+    const isCutiOff = ['Cuti', 'Cuti Sakit', 'Off (AM)', 'Off (PM)'].indexOf(m.status) > -1;
+    if (isCutiOff || m.sendToPegawai) {
+      const pList = t.rows.map(_mapPegawai_).filter(p => p.nama);
+      const cur = pList.find(p => p.nama === m.namaPegawai), caw = cur ? cur.cawangan : '';
+      let leads = [], emails = [];
+
+      if (isCutiOff) {
+        const isRizal = String(m.namaPegawai || '').toLowerCase().indexOf('mohammad rizal') > -1;
+        pList.forEach(p => {
+          const nm = p.nama.toLowerCase();
+          if (isRizal) {
+            if (nm.indexOf('siti sarah') > -1) {
+              leads.push(p.nama);
+              if (p.email) emails.push(p.email);
+            }
+          } else {
+            if (nm.indexOf('mohammad rizal') > -1 || nm.indexOf('siti sarah') > -1) {
+              leads.push(p.nama);
+              if (p.email) emails.push(p.email);
+            }
+          }
+        });
+        _notify_(leads, 'cuti', m.status + ': ' + m.namaPegawai, m.namaPegawai + ' (' + caw + ') – ' + m.status + (m.catatan ? ' · ' + m.catatan : ''), 'tab3', '', m.editor);
+      }
+
+      if (m.sendToPegawai && cur && cur.email) emails.push(cur.email);
+      emails = Array.from(new Set(emails.filter(e => e && e.indexOf('@') > -1)));
+      if (emails.length) {
+        try {
+          MailApp.sendEmail({
+            bcc: emails.join(','),
+            subject: 'Makluman Pergerakan ' + APP_NAME + ': ' + m.namaPegawai + ' - ' + m.status,
+            body: 'Salam Sejahtera,\n\nMakluman status pergerakan pegawai:\n\nNama: ' + m.namaPegawai + '\nCawangan: ' + caw + '\nStatus: ' + m.status + '\nCatatan: ' + (m.catatan || '-') + '\n\nDirekodkan melalui ' + APP_NAME + '.',
+            name: APP_NAME
+          });
+        } catch (e) { console.error('Emel pergerakan gagal: ' + e.message); }
+      }
+    }
+    return { success: true };
+  });
+}
+
+function resetPergerakanHarian() {
+  const sh = _sheet_(SHEETS.PEGAWAI); if (!sh) return;
+  const lr = sh.getLastRow(); if (lr < 2) return;
+  const hdr = _headers_(sh).map(_norm_);
+  const cS = hdr.indexOf('statuspergerakan') + 1, cC = hdr.indexOf('catatanpergerakan') + 1;
+  if (cS > 0) sh.getRange(2, cS, lr - 1, 1).setValues(Array.from({ length: lr - 1 }, () => ['Belum Dikemaskini']));
+  if (cC > 0) sh.getRange(2, cC, lr - 1, 1).setValues(Array.from({ length: lr - 1 }, () => ['']));
+}
+
+/* ------------------------------------------------------------------ */
+/* E-MEL RINGKASAN PAGI & TRIGGER                                      */
+/* ------------------------------------------------------------------ */
+const TZ_MY = 'Asia/Kuala_Lumpur';
+const HARI_MS = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'];
+const BULAN_MS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
+
+function kirimRingkasanPagi(onlyEmail) {
+  const test = typeof onlyEmail === 'string' && onlyEmail.indexOf('@') > -1;
+  if (!test && PropertiesService.getScriptProperties().getProperty('RINGKASAN_PAGI') === 'off') return 0;
+  const now = new Date(), td = Utilities.formatDate(now, TZ_MY, 'yyyy-MM-dd');
+  if (!test && (Number(Utilities.formatDate(now, TZ_MY, 'u')) >= 6 || _cutiMap_()[td])) return 0;
+
+  const tugasan = _table_(_sheet_(SHEETS.TUGASAN)).rows.map(_mapTask_);
+  const mesyuarat = _table_(_sheet_(SHEETS.MESYUARAT)).rows.map(_mapMeeting_);
+  const planner = _table_(_sheet_(SHEETS.PLANNER)).rows.map(_mapPlanner_);
+  const atasan = _getAtasan_();
+  let url = ''; try { url = ScriptApp.getService().getUrl(); } catch (e) {}
+  const tajukHari = HARI_MS[Number(Utilities.formatDate(now, TZ_MY, 'u')) % 7] + ', ' + Utilities.formatDate(now, TZ_MY, 'dd/MM/yyyy');
+  let sent = 0;
+
+  _table_(_sheet_(SHEETS.PEGAWAI)).rows.map(_mapPegawai_).filter(p => p.nama && p.email && p.email.indexOf('@') > -1).forEach(p => {
+    if (test && p.email.toLowerCase() !== onlyEmail.toLowerCase()) return;
+    const secs = [];
+    const add = (t, l) => { if (l.length) secs.push({ t: t, l: l }); };
+    add('Pengurusan Atasan Hari Ini', atasan.filter(e => e.tarikhMula <= td && e.tarikhTamat >= td).map(e => e.jawatan + ' · ' + e.sebab + (e.pemangku ? ' (Pemangku: ' + e.pemangku + ')' : '')));
+    add('Tugasan Lewat / Hari Ini', tugasan.filter(t => t.assignee === p.nama && t.status !== 'Completed' && t.deadline && t.deadline <= td).map(t => t.namaTask + ' (' + _fmtDate_(t.deadline) + ')'));
+    add('Program Hari Ini', mesyuarat.filter(m => m.tarikh <= td && m.tarikhTamat >= td && (m.pegawaiTerlibat === 'Semua Pegawai' || m.pegawaiTerlibat.indexOf(p.nama) > -1) && m.rsvp[p.nama] !== 'Tidak Hadir').map(m => '[' + (m.jenis || 'Mesyuarat') + '] ' + m.aktiviti + (m.masa ? ' · ' + m.masa : '')));
+    add('Planner Hari Ini', planner.filter(x => x.namaPegawai === p.nama && x.tarikhMula <= td && x.tarikhTamat >= td).map(x => x.catatan + (x.masa ? ' · ' + x.masa : '')));
+    if (!secs.length) return;
+    const body = 'Salam ' + p.nama + ',\n\nRingkasan ' + APP_NAME + ' (' + tajukHari + '):\n\n' + secs.map(s => s.t.toUpperCase() + '\n' + s.l.map(x => ' - ' + x).join('\n')).join('\n\n') + (url ? '\n\nBuka Portal: ' + url : '');
+    try { MailApp.sendEmail({ to: p.email, subject: APP_NAME + ': Ringkasan ' + tajukHari, body: body, name: APP_NAME }); sent++; } catch (e) {}
+  });
+  return sent;
+}
+
+function setupTriggers() {
+  ScriptApp.getProjectTriggers().forEach(t => {
+    if (['resetPergerakanHarian', 'bersihNotifikasi', 'kirimRingkasanPagi'].indexOf(t.getHandlerFunction()) > -1) ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('resetPergerakanHarian').timeBased().everyDays(1).atHour(3).create();
+  ScriptApp.newTrigger('bersihNotifikasi').timeBased().everyDays(1).atHour(4).create();
+  ScriptApp.newTrigger('kirimRingkasanPagi').timeBased().everyDays(1).atHour(8).create();
+}
+
+/* ------------------------------------------------------------------ */
+/* LOGIN & TUKAR KATA LALUAN                                           */
+/* ------------------------------------------------------------------ */
+function loginUser(userId, password) {
+  const id = String(userId || '').toLowerCase().trim();
+  const sh = _sheet_(SHEETS.PEGAWAI);
+  if (sh) {
+    const f = _table_(sh).rows.find(p => String(p.email || p.emel || '').toLowerCase().trim() === id);
+    if (f && _validNama_(f.nama || f.name)) {
+      const pw = String(f.katalaluan || f.password || '');
+      if (pw && pw === String(password)) {
+        return {
+          success: true,
+          user: {
+            id: f.id || id, nama: _validNama_(f.nama || f.name), email: id,
+            peranan: f.peranan || f.jawatan || 'Pegawai',
+            jawatan: f.jawatan || '', cawangan: _normCaw_(f.cawangan || f.unit || '')
+          }
+        };
+      }
+      return { success: false, message: pw ? 'Kata laluan salah.' : 'Kata laluan belum ditetapkan dalam Sheet Pegawai.' };
+    }
+  }
+  return { success: false, message: 'E-mel tidak dijumpai dalam pangkalan data BPKJPP.' };
+}
+
+function changePassword(email, oldPw, newPw) {
+  return _withLock_(() => {
+    if (!newPw || String(newPw).length < 4) return { success: false, message: 'Kata laluan baharu mesti sekurang-kurangnya 4 aksara.' };
+    const sh = _sheet_(SHEETS.PEGAWAI); if (!sh) return { success: false, message: 'Sheet Pegawai tidak dijumpai.' };
+    const f = _table_(sh).rows.find(p => String(p.email || p.emel || '').toLowerCase().trim() === String(email || '').toLowerCase().trim());
+    if (!f) return { success: false, message: 'Akaun tidak dijumpai.' };
+    if (String(f.katalaluan || f.password || '') !== String(oldPw)) return { success: false, message: 'Kata laluan semasa tidak tepat.' };
+    _writeFields_(sh, f._row, { katalaluan: String(newPw) });
+    return { success: true, message: 'Kata laluan berjaya ditukar.' };
+  });
+}
