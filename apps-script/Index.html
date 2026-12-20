@@ -211,6 +211,36 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 .adm-caw{margin-top:14px}.adm-caw:first-child{margin-top:0}
 .adm-row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--border);cursor:pointer}.adm-row:hover{background:var(--bg-2,rgba(0,0,0,.02))}
 .adm-row .t{flex:1;min-width:0}.adm-row .t b{display:block;font-size:13.5px}.adm-row .t small{display:block;color:var(--txt-3);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pln-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.pln-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pln-lbl{font-weight:800;font-size:15px;min-width:128px;text-align:center}
+#mJump{width:auto;padding:7px 10px;font-size:13px}
+.pln-seg{margin-bottom:0;min-width:200px}
+.ag{display:flex;flex-direction:column;gap:10px}
+.ag-d{border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--surface);scroll-margin-top:90px}
+.ag-d.today{border-color:#f59e0b;box-shadow:0 0 0 2px rgba(245,158,11,.25)}
+.ag-d.past{opacity:.72}
+.ag-d.flash{animation:agfl 1.6s ease}
+@keyframes agfl{0%,60%{box-shadow:0 0 0 4px rgba(245,158,11,.55)}100%{box-shadow:none}}
+.ag-dh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;padding:11px 14px;background:var(--surface-2);border:none;font:inherit;font-weight:800;font-size:13px;cursor:pointer;text-align:left;color:var(--txt);min-height:46px}
+.ag-d.today .ag-dh{background:color-mix(in srgb,#f59e0b 14%,var(--surface))}
+.ag-dh.hol{color:var(--danger)}
+.ag-chev{display:inline-block;transition:transform .2s;font-size:11px;color:var(--txt-3)}.ag-d.open .ag-chev{transform:rotate(90deg)}
+.ag-cnt{margin-left:auto;font-size:11px;font-weight:700;color:var(--txt-3);white-space:nowrap}
+.ag-dots{display:inline-flex;gap:3px}.ag-dots i{width:8px;height:8px;border-radius:50%;background:var(--cc);display:inline-block}
+.ag-body{display:none}.ag-d.open .ag-body{display:block}
+.ag-c{border-top:1px solid var(--border);border-left:4px solid var(--cc);background:color-mix(in srgb,var(--cs) 30%,transparent);padding:8px 12px 10px}
+.ag-ch{font-size:10.5px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:var(--cc);margin-bottom:6px}
+.ag-gs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.ag-g{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px}
+.ag-n{display:block;font-size:12px;font-weight:800;margin-bottom:6px}.ag-n small{font-weight:600;color:var(--txt-3)}
+.ag-g .en{margin-bottom:4px}.ag-g .en:last-child{margin-bottom:0}
+.ag-x{padding:10px 14px;border-top:1px solid var(--border);font-size:12px;color:var(--txt-3)}
+.pill{display:inline-block;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:20px;background:var(--surface);border:1px solid var(--border);color:var(--txt-2)}
+.pill.p-today{background:#f59e0b;border-color:#f59e0b;color:#fff}.pill.p-hol{background:rgba(225,29,72,.1);border-color:rgba(225,29,72,.3);color:var(--danger)}
+.pill.p-top{background:rgba(124,58,237,.08);border-color:rgba(124,58,237,.3);color:var(--purple)}.pill.p-kj{background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.4);color:#b45309}
+.mx tr.flash td{animation:agfl 1.6s ease}
+@media(max-width:760px){.pln-bar{flex-direction:column;align-items:stretch}.pln-nav{justify-content:space-between}.pln-seg{min-width:0}.ag-gs{grid-template-columns:1fr}}
 .bnav{display:none}
 @media(max-width:900px){
   .sidebar{display:none}
@@ -484,18 +514,24 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
         </div>
 
         <div id="viewMonth" class="hidden">
-          <div class="controls">
-            <button type="button" class="btn auto" onclick="shiftMonth(-1)">&larr; Sebelum</button>
-            <div id="mLabel" style="font-weight:800;display:flex;align-items:center;justify-content:center;font-size:15px"></div>
-            <button type="button" class="btn auto" onclick="shiftMonth(1)">Seterusnya &rarr;</button>
-            <button type="button" class="btn auto btn-primary" onclick="plannerHariIni()">Hari Ini</button>
+          <div class="pln-bar">
+            <div class="pln-nav">
+              <button type="button" class="btn btn-ico" onclick="shiftMonth(-1)" aria-label="Bulan sebelum">&larr;</button>
+              <div id="mLabel" class="pln-lbl"></div>
+              <button type="button" class="btn btn-ico" onclick="shiftMonth(1)" aria-label="Bulan seterusnya">&rarr;</button>
+              <button type="button" class="btn btn-sm btn-primary" onclick="plannerHariIni()">Hari Ini</button>
+              <input type="date" id="mJump" onchange="lompatTarikh(this.value)" aria-label="Lompat ke tarikh" title="Lompat ke tarikh">
+            </div>
+            <div class="seg pln-seg"><button type="button" id="segAg" onclick="setMonthMode('agenda')">Agenda</button><button type="button" id="segMx" onclick="setMonthMode('matrix')">Jadual</button></div>
           </div>
           <div class="controls">
             <input type="text" id="plnSearch" placeholder="Cari nama pegawai..." oninput="renderMonthly()">
             <select id="plnCaw" onchange="renderMonthly()"></select>
             <button type="button" class="btn auto" id="btnPlnMe" onclick="togglePlnMe()"><svg class="ic"><use href="#i-user"/></svg>Diri Sendiri Sahaja</button>
+            <span id="agTools" style="display:flex;gap:6px"><button type="button" class="btn btn-sm" onclick="agAll(true)">Buka semua</button><button type="button" class="btn btn-sm" onclick="agAll(false)">Tutup semua</button></span>
           </div>
-          <div class="mx-wrap"><table class="mx" id="mxTable"></table></div>
+          <div class="mx-wrap" id="mxWrap"><table class="mx" id="mxTable"></table></div>
+          <div class="ag hidden" id="agWrap"></div>
         </div>
       </section>
 
@@ -1294,14 +1330,37 @@ function deleteTask(id) {
 function setPergMode(m) {
   pergMode = m; $('btnViewDay').classList.toggle('on', m === 'day'); $('btnViewMonth').classList.toggle('on', m === 'month');
   $('viewDay').classList.toggle('hidden', m !== 'day'); $('viewMonth').classList.toggle('hidden', m !== 'month');
-  if (m === 'month') plannerHariIni(); else renderDaily();
+  if (m === 'month') { setMonthMode(monthMode, true); plannerHariIni(); } else renderDaily();
 }
-// Buka planner pada bulan semasa dan tatal terus ke baris hari ini.
+// Buka planner pada bulan semasa dan tatal terus ke hari ini.
 function plannerHariIni() {
-  const n = new Date(); viewY = n.getFullYear(); viewM = n.getMonth(); renderMonthly();
+  const n = new Date(); viewY = n.getFullYear(); viewM = n.getMonth(); agKey = ''; renderMonthly(); scrollKeTarikh(todayStr(), false);
+}
+function lompatTarikh(v) {
+  if (!v) return; const d = new Date(v + 'T00:00:00'); if (isNaN(d)) return;
+  viewY = d.getFullYear(); viewM = d.getMonth(); renderMonthly(); agOpen.add(v); renderMonthly(); scrollKeTarikh(v, true);
+}
+let monthMode = localStorage.getItem('enghub_plnmode') || (window.matchMedia('(max-width:760px)').matches ? 'agenda' : 'matrix');
+const agOpen = new Set(); let agKey = '';
+function setMonthMode(m, senyap) {
+  monthMode = m; localStorage.setItem('enghub_plnmode', m);
+  $('segAg').classList.toggle('active', m === 'agenda'); $('segMx').classList.toggle('active', m === 'matrix');
+  $('mxWrap').classList.toggle('hidden', m !== 'matrix'); $('agWrap').classList.toggle('hidden', m !== 'agenda'); $('agTools').classList.toggle('hidden', m !== 'agenda');
+  if (!senyap) { renderMonthly(); const td = todayStr(); if (td.slice(0, 7) === viewY + '-' + pad(viewM + 1)) scrollKeTarikh(td, false); }
+}
+function toggleAg(ds) { const el = $('ag-' + ds); if (!el) return; const o = el.classList.toggle('open'); if (o) agOpen.add(ds); else agOpen.delete(ds); el.querySelector('.ag-dh').setAttribute('aria-expanded', o); }
+function agAll(o) { document.querySelectorAll('#agWrap .ag-d').forEach(el => { const ds = el.id.slice(3); el.classList.toggle('open', o); if (o) agOpen.add(ds); else agOpen.delete(ds); el.querySelector('.ag-dh').setAttribute('aria-expanded', o); }); }
+function scrollKeTarikh(ds, flash) {
   requestAnimationFrame(() => {
-    const w = document.querySelector('#viewMonth .mx-wrap'), r = $('mxTable').querySelector('tr.today'), th = $('mxTable').querySelector('thead');
-    if (w && r) w.scrollTop = Math.max(0, r.offsetTop - (th ? th.offsetHeight : 0) - 4);
+    if (monthMode === 'matrix') {
+      const w = $('mxWrap'), r = $('mx-' + ds), th = $('mxTable').querySelector('thead'); if (!w || !r) return;
+      w.scrollTop = Math.max(0, r.offsetTop - (th ? th.offsetHeight : 0) - 4);
+      if (flash) { r.classList.add('flash'); setTimeout(() => r.classList.remove('flash'), 1700); }
+    } else {
+      const el = $('ag-' + ds); if (!el) { if (flash) showToast('Tiada jadual pada tarikh itu.'); return; }
+      el.scrollIntoView({ block: 'start', behavior: flash ? 'smooth' : 'auto' });
+      if (flash) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1700); }
+    }
   });
 }
 function togglePlnMe() {
@@ -1331,44 +1390,71 @@ function renderDaily() {
   });
   $('dRows').innerHTML = h || '<div class="empty">Tiada pegawai sepadan.</div>';
 }
-function shiftMonth(n) { const d = new Date(viewY, viewM + n, 1); viewY = d.getFullYear(); viewM = d.getMonth(); renderMonthly(); }
+function shiftMonth(n) { const d = new Date(viewY, viewM + n, 1); viewY = d.getFullYear(); viewM = d.getMonth(); renderMonthly(); const w = $('mxWrap'); if (w) w.scrollTop = 0; }
+function entriPegawai(nama, ds) {
+  const ps = DATA.planner.filter(p => p.namaPegawai === nama && ds >= p.tarikhMula && ds <= p.tarikhTamat)
+    .map(p => '<button type="button" class="en" onclick="openPlannerEdit(\'' + p.id + '\')"><b>' + esc(p.masa || 'Satu Hari') + '</b><br>' + esc(p.catatan) +
+      (p.lokasi ? '<span class="en-loc">' + esc(p.lokasi) + '</span>' : '') + '</button>');
+  const ms = DATA.mesyuarat.filter(m => ds >= m.tarikh && ds <= (m.tarikhTamat || m.tarikh) && isInvited(m, nama) && (m.rsvp || {})[nama] !== 'Tidak Hadir')
+    .map(m => '<button type="button" class="en meet" onclick="openMeetingEdit(\'' + m.id + '\')"><span style="font-size:9px;font-weight:800;color:var(--purple)">' + esc((m.jenis || 'Mesyuarat').toUpperCase()) + '</span> <b>' + esc(m.masa || '') + '</b><br>' + esc(m.aktiviti) +
+      (m.lokasi ? '<span class="en-loc">' + esc(m.lokasi) + '</span>' : '') + '</button>');
+  return ps.concat(ms);
+}
 function renderMonthly() {
-  $('mLabel').textContent = BULAN_PENUH[viewM] + ' ' + viewY;
+  $('mLabel').textContent = BULAN_PENUH[viewM] + ' ' + viewY; if ($('mJump')) $('mJump').value = '';
   const cf = $('plnCaw').value, pq = ($('plnSearch').value || '').toLowerCase().trim();
   const offs = plnOnlyMe
     ? DATA.pegawai.filter(p => p.nama === CURRENT_USER.nama)
     : DATA.pegawai.filter(p => (cf === 'Semua' || p.cawangan === cf) && (!pq || p.nama.toLowerCase().indexOf(pq) > -1));
-
-  if (!offs.length) {
-    $('mxTable').innerHTML = '<tbody><tr><td class="empty" style="padding:30px">Tiada pegawai sepadan dengan carian.</td></tr></tbody>';
-    return;
-  }
-
   const days = new Date(viewY, viewM + 1, 0).getDate(), td = todayStr(), mk = viewY + '-' + pad(viewM + 1);
   const hol = DATA.cuti || {};
+  if (!offs.length) {
+    $('mxTable').innerHTML = '<tbody><tr><td class="empty" style="padding:30px">Tiada pegawai sepadan dengan carian.</td></tr></tbody>';
+    $('agWrap').innerHTML = '<div class="card"><div class="empty">Tiada pegawai sepadan dengan carian.</div></div>';
+    return;
+  }
+  if (monthMode === 'agenda') return renderAgenda(offs, days, td, mk, hol);
 
   const kump = []; offs.forEach(o => { const k = kump[kump.length - 1]; if (k && k.c === o.cawangan) k.n++; else kump.push({ c: o.cawangan, n: 1 }); });
   let h = '<thead><tr class="grp"><th class="dc0" rowspan="2">Tarikh</th>' + kump.map(k => '<th class="' + cawCls(k.c) + '" colspan="' + k.n + '" title="' + esc(k.c) + '"><span>' + esc(cawKod(k.c) ? cawKod(k.c) + ' · ' + k.c : k.c) + '</span></th>').join('') + '</tr>' +
     '<tr class="nm">' + offs.map(o => '<th class="' + cawCls(o.cawangan) + '">' + esc(shortName(o.nama)) + '<br><small class="muted">' + esc(o.gred || '') + '</small></th>').join('') + '</tr></thead><tbody>';
   for (let i = 1; i <= days; i++) {
     const ds = mk + '-' + pad(i), d = new Date(viewY, viewM, i), wk = d.getDay() === 0 || d.getDay() === 6, hl = hol[ds];
-    h += '<tr class="' + (ds === td ? 'today ' : '') + (hl ? 'hol ' : '') + (wk ? 'wk' : '') + '">' +
+    h += '<tr id="mx-' + ds + '" class="' + (ds === td ? 'today ' : '') + (hl ? 'hol ' : '') + (wk ? 'wk' : '') + '">' +
       '<td class="dc0"' + (hl ? ' title="' + esc(hl) + '"' : '') + '>' +
         '<div>' + pad(i) + '/' + pad(viewM + 1) + '</div>' +
         '<div style="font-size:9.5px;font-weight:700;color:' + (ds === td ? '#fff' : hl ? 'var(--danger)' : 'var(--txt-3)') + '">' + HARI3[d.getDay()] + (hl ? ' · CUTI' : '') + '</div>' +
         (hl ? '<div style="font-size:9px;font-weight:700;color:' + (ds === td ? '#fff' : 'var(--danger)') + ';line-height:1.15;margin-top:2px">' + esc(hl) + '</div>' : '') +
       '</td>' +
-      offs.map(o => {
-        const ps = DATA.planner.filter(p => p.namaPegawai === o.nama && ds >= p.tarikhMula && ds <= p.tarikhTamat)
-          .map(p => '<button type="button" class="en" onclick="openPlannerEdit(\'' + p.id + '\')"><b>' + esc(p.masa || 'Satu Hari') + '</b><br>' + esc(p.catatan) +
-            (p.lokasi ? '<span class="en-loc">' + esc(p.lokasi) + '</span>' : '') + '</button>');
-        const ms = DATA.mesyuarat.filter(m => ds >= m.tarikh && ds <= (m.tarikhTamat || m.tarikh) && isInvited(m, o.nama) && (m.rsvp || {})[o.nama] !== 'Tidak Hadir')
-          .map(m => '<button type="button" class="en meet" onclick="openMeetingEdit(\'' + m.id + '\')"><span style="font-size:9px;font-weight:800;color:var(--purple)">' + esc((m.jenis || 'Mesyuarat').toUpperCase()) + '</span> <b>' + esc(m.masa || '') + '</b><br>' + esc(m.aktiviti) +
-            (m.lokasi ? '<span class="en-loc">' + esc(m.lokasi) + '</span>' : '') + '</button>');
-        return '<td class="' + cawCls(o.cawangan) + '">' + ps.concat(ms).join('') + '</td>';
-      }).join('') + '</tr>';
+      offs.map(o => '<td class="' + cawCls(o.cawangan) + '">' + entriPegawai(o.nama, ds).join('') + '</td>').join('') + '</tr>';
   }
   $('mxTable').innerHTML = h + '</tbody>';
+}
+function renderAgenda(offs, days, td, mk, hol) {
+  const isCur = td.slice(0, 7) === mk;
+  if (agKey !== mk) { agKey = mk; agOpen.clear(); if (isCur) { agOpen.add(td); const e = new Date(); e.setDate(e.getDate() + 1); agOpen.add(e.getFullYear() + '-' + pad(e.getMonth() + 1) + '-' + pad(e.getDate())); } }
+  let h = '';
+  for (let i = 1; i <= days; i++) {
+    const ds = mk + '-' + pad(i), d = new Date(viewY, viewM, i), hl = hol[ds], wk = d.getDay() === 0 || d.getDay() === 6;
+    const groups = offs.map(o => ({ o: o, es: entriPegawai(o.nama, ds) })).filter(g => g.es.length);
+    const tops = (DATA.pengurusan || []).filter(e => ds >= e.tarikhMula && ds <= e.tarikhTamat);
+    const kj = (DATA.gantiKJ || []).filter(g => ds >= g.tarikhMula && ds <= g.tarikhTamat);
+    if (!groups.length && ds !== td && !hl && !tops.length && !kj.length) continue;
+    const total = groups.reduce((n, g) => n + g.es.length, 0), open = agOpen.has(ds) || (!isCur && !agOpen.size && i === 1);
+    const cawAda = Array.from(new Set(groups.map(g => g.o.cawangan)));
+    h += '<div class="ag-d' + (ds === td ? ' today' : '') + (isCur && ds < td ? ' past' : '') + (open ? ' open' : '') + '" id="ag-' + ds + '">' +
+      '<button type="button" class="ag-dh' + (hl ? ' hol' : '') + '" data-ds="' + ds + '" aria-expanded="' + open + '" onclick="toggleAg(this.dataset.ds)">' +
+        '<span class="ag-chev">&#9654;</span><span>' + HARI[d.getDay()] + ', ' + i + ' ' + BULAN_PENUH[viewM] + '</span>' +
+        (ds === td ? '<span class="pill p-today">Hari ini</span>' : '') + (hl ? '<span class="pill p-hol">' + esc(hl) + '</span>' : wk ? '<span class="pill">Hujung minggu</span>' : '') +
+        tops.map(e => '<span class="pill p-top">PKN: ' + esc(e.sebab) + '</span>').join('') +
+        kj.map(g => '<span class="pill p-kj">Pemangku KJ: ' + esc(shortName(g.pengganti)) + '</span>').join('') +
+        '<span class="ag-cnt"><span class="ag-dots">' + cawAda.map(c => '<i class="' + cawCls(c) + '" title="' + esc(c) + '"></i>').join('') + '</span> ' + (total ? total + ' jadual · ' + groups.length + ' pegawai' : 'Tiada jadual') + '</span>' +
+      '</button><div class="ag-body">' +
+      (groups.length ? cawAda.map(c => '<div class="ag-c ' + cawCls(c) + '"><div class="ag-ch">' + esc(cawKod(c) ? cawKod(c) + ' · ' + c : c) + '</div><div class="ag-gs">' +
+        groups.filter(g => g.o.cawangan === c).map(g => '<div class="ag-g"><span class="ag-n">' + esc(shortName(g.o.nama)) + (g.o.gred ? ' <small>' + esc(g.o.gred) + '</small>' : '') + '</span>' + g.es.join('') + '</div>').join('') +
+        '</div></div>').join('') : '<div class="ag-x">Tiada jadual.</div>') + '</div></div>';
+  }
+  $('agWrap').innerHTML = h || '<div class="card"><div class="empty">Tiada jadual pada bulan ini.</div></div>';
 }
 function openMovement(nama) {
   const n = nama || CURRENT_USER.nama, p = DATA.pegawai.find(x => x.nama === n) || {};
