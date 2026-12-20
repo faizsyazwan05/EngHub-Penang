@@ -153,10 +153,13 @@ function _perananRank_(p) {
   if (/ketua cawangan|ketua unit/i.test(r)) return 1;
   return 0;
 }
+// Dalam gred yang sama: pegawai tetap dahulu, kemudian kontrak/MySTEP/Protégé.
+const _kontrakRank_ = p => /mystep|prot[eé]g[eé]|contract|kontrak/i.test(String(p.jawatan || '')) ? 1 : 0;
 function _susunPegawai_(a, b) {
   return _cawIdx_(a.cawangan) - _cawIdx_(b.cawangan) ||
     _perananRank_(b) - _perananRank_(a) ||
     _gredRank_(b.gred) - _gredRank_(a.gred) ||
+    _kontrakRank_(a) - _kontrakRank_(b) ||
     a.nama.localeCompare(b.nama);
 }
 function _isAdmin_(role) {
