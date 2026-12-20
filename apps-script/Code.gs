@@ -948,39 +948,30 @@ function setupTriggers() {
 }
 
 /* ------------------------------------------------------------------ */
-/* LOGIN & TUKAR KATA LALUAN                                           */
+/* LOG MASUK DENGAN AKAUN GOOGLE MOH (seperti PANTAU & SEMAK)          */
 /* ------------------------------------------------------------------ */
-function loginUser(userId, password) {
-  const id = String(userId || '').toLowerCase().trim();
-  const sh = _sheet_(SHEETS.PEGAWAI);
-  if (sh) {
-    const f = _table_(sh).rows.find(p => String(p.email || p.emel || '').toLowerCase().trim() === id);
-    if (f && _validNama_(f.nama || f.name)) {
-      const pw = String(f.katalaluan || f.password || '');
-      if (pw && pw === String(password)) {
-        return {
-          success: true,
-          user: {
-            id: f.id || id, nama: _validNama_(f.nama || f.name), email: id,
-            peranan: f.peranan || f.jawatan || 'Pegawai',
-            jawatan: f.jawatan || '', cawangan: _normCaw_(f.cawangan || f.unit || '')
-          }
-        };
-      }
-      return { success: false, message: pw ? 'Kata laluan salah.' : 'Kata laluan belum ditetapkan dalam Sheet Pegawai.' };
-    }
+// Identiti diambil terus daripada akaun Google yang sedang log masuk. Web app
+// dijalankan sebagai pemilik dan dibuka kepada "Anyone", jadi Google hanya
+// mendedahkan e-mel pengguna dalam domain yang sama (@moh.gov.my).
+function loginGoogle() {
+  let emel = '';
+  try { emel = String(Session.getActiveUser().getEmail() || '').trim().toLowerCase(); } catch (e) {}
+  if (!emel) {
+    return { success: false, kod: 'TIADA_AKAUN',
+      message: 'Akaun Google MOH anda tidak dapat dikenal pasti. Pastikan anda log masuk ke pelayar dengan akaun @moh.gov.my, kemudian cuba lagi.' };
   }
-  return { success: false, message: 'E-mel tidak dijumpai dalam pangkalan data BPKJPP.' };
-}
-
-function changePassword(email, oldPw, newPw) {
-  return _withLock_(() => {
-    if (!newPw || String(newPw).length < 4) return { success: false, message: 'Kata laluan baharu mesti sekurang-kurangnya 4 aksara.' };
-    const sh = _sheet_(SHEETS.PEGAWAI); if (!sh) return { success: false, message: 'Sheet Pegawai tidak dijumpai.' };
-    const f = _table_(sh).rows.find(p => String(p.email || p.emel || '').toLowerCase().trim() === String(email || '').toLowerCase().trim());
-    if (!f) return { success: false, message: 'Akaun tidak dijumpai.' };
-    if (String(f.katalaluan || f.password || '') !== String(oldPw)) return { success: false, message: 'Kata laluan semasa tidak tepat.' };
-    _writeFields_(sh, f._row, { katalaluan: String(newPw) });
-    return { success: true, message: 'Kata laluan berjaya ditukar.' };
-  });
+  const sh = _sheet_(SHEETS.PEGAWAI);
+  const f = sh && _table_(sh).rows.find(p => String(p.email || p.emel || '').toLowerCase().trim() === emel);
+  if (!f || !_validNama_(f.nama || f.name)) {
+    return { success: false, kod: 'TIDAK_BERDAFTAR', email: emel,
+      message: 'Akaun ' + emel + ' belum didaftarkan dalam EngHub Penang. Hubungi pentadbir sistem.' };
+  }
+  return {
+    success: true,
+    user: {
+      id: f.id || emel, nama: _validNama_(f.nama || f.name), email: emel,
+      peranan: f.peranan || f.jawatan || 'Pegawai',
+      jawatan: f.jawatan || '', cawangan: _normCaw_(f.cawangan || f.unit || '')
+    }
+  };
 }

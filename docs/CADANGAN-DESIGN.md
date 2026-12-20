@@ -18,7 +18,7 @@
 5. Kod Apps Script disimpan dalam `apps-script/` (tanpa data peribadi).
 
 ## Cadangan seterusnya (belum dibuat)
-1. **Log masuk akaun Google MOH** (seperti SEMAK): `Session.getActiveUser()` padan e-mel dalam Sheet Pegawai, tiada lagi kata laluan lalai 123456. Kata laluan disimpan sebagai hash jika dikekalkan.
+1. **Log masuk akaun Google MOH** (seperti SEMAK), **siap dibuat**: `Session.getActiveUser()` padan e-mel dalam Sheet Pegawai. Log masuk kata laluan lama dibuang sepenuhnya.
 2. **Palet & tipografi tetap**: muat fon (Inter/IBM Plex) dari Google Fonts, guna warna jenama logo (navy #0F2A47, biru #0EA5E9, oren #F59E0B) sebagai aksen menggantikan teal generik.
 3. **Paparan telefon Status Hari Ini**: kad padat satu baris (nama ringkas + status + ikon edit) dan penapis cawangan sebagai cip berwarna.
 4. **Planner bulanan di telefon**: paparan senarai ikut hari (agenda) sebagai alternatif kepada jadual lebar.
