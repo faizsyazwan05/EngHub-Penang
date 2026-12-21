@@ -166,6 +166,40 @@ function _isAdmin_(role) {
   const r = String(role || '').toLowerCase();
   return r.indexOf('admin') > -1; // Hanya peranan Admin (Faiz); Ketua Jurutera bukan pentadbir sistem
 }
+/* Akses tambahan: diberi oleh admin kepada pegawai tertentu, berasingan daripada peranan/jawatan.
+   Disimpan dalam lajur 'Akses' helaian Pegawai (kunci dipisah koma). Admin sentiasa ada semua akses. */
+const AKSES_LIST = [
+  { k: 'pautan', label: 'Urus semua pautan dashboard', d: 'Tambah, ubah dan padam pautan untuk semua cawangan dan Umum (pegawai biasa hanya cawangan sendiri).' },
+  { k: 'kewangan', label: 'Urus folder Kewangan', d: 'Tambah dan ubah pautan folder dalam tab Kewangan.' },
+  { k: 'borang', label: 'Urus folder Borang & Templat', d: 'Tambah dan ubah pautan folder dalam tab Borang & Templat.' },
+  { k: 'suratMasuk', label: 'Daftar & agih Surat Masuk', d: 'Daftar, agih dan padam surat masuk; lihat semua surat masuk dan keluar.' },
+  { k: 'gantiKJ', label: 'Tetapkan pengganti KJ', d: 'Tetapkan, ubah dan batalkan penggantian tugas Ketua Jurutera.' },
+  { k: 'tetapanSurat', label: 'Tetapan surat', d: 'Ubah kepala surat dan logo, dan muat naik tandatangan/cop bagi pihak pegawai lain.' },
+  { k: 'direktori', label: 'Urus gambar direktori', d: 'Muat naik dan buang gambar pegawai lain dalam Direktori.' }
+];
+const AKSES_KUNCI = AKSES_LIST.map(a => a.k);
+function _aksesPegawai_(f) {
+  if (!f) return [];
+  if (_isAdmin_(f.peranan)) return AKSES_KUNCI.slice();
+  return String(f.akses || '').split(/[,;]/).map(x => x.trim()).filter(x => AKSES_KUNCI.indexOf(x) > -1);
+}
+const _ada_ = (f, k) => _aksesPegawai_(f).indexOf(k) > -1;
+// Sekali sahaja: wujudkan lajur Akses dan kekalkan hak sedia ada (unit Pentadbiran & Ketua Jurutera).
+function _aksesMigrasi_() {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('aksesV1')) return;
+  const sh = _sheet_(SHEETS.PEGAWAI); if (!sh) return;
+  _ensureHeaders_(sh, ['Akses']);
+  const t = _table_(sh), col = t.keys.indexOf('akses') + 1;
+  if (col > 0) t.rows.forEach(p => {
+    if (String(p.akses || '').trim()) return;
+    const k = [];
+    if (/pentadbiran/i.test(_normCaw_(p.cawangan || p.unit || ''))) k.push('pautan', 'kewangan', 'borang', 'suratMasuk', 'gantiKJ');
+    else if (/ketua jurutera/i.test(String(p.peranan || ''))) k.push('gantiKJ');
+    if (k.length) sh.getRange(p._row, col).setValue(k.join(','));
+  });
+  props.setProperty('aksesV1', '1');
+}
 function _newId_(prefix) {
   return prefix + Utilities.formatDate(new Date(), 'GMT+8', 'yyMMddHHmmss') + Math.floor(100 + Math.random() * 900);
 }
@@ -980,6 +1014,7 @@ function _userObj_(f, emel) {
     id: f.id || emel, nama: _validNama_(f.nama || f.name), email: emel,
     peranan: f.peranan || f.jawatan || 'Pegawai',
     jawatan: f.jawatan || '', cawangan: _normCaw_(f.cawangan || f.unit || ''),
+    akses: _aksesPegawai_(f),
     adaKataLaluan: !!String(f.katalaluan || ''),
     mestiTukar: String(f.katalaluan || '') === PW_LALAI_LAMA
   };
@@ -1001,6 +1036,7 @@ function _sesi_(token) {
   if (!raw) return null;
   const s = JSON.parse(raw);
   if (s.exp < Date.now()) { props.deleteProperty('s_' + token); return null; }
+  _aksesMigrasi_();
   const f = _cariPegawaiEmel_(s.emel);
   return f && _validNama_(f.nama || f.name) ? { f: f, emel: s.emel } : null;
 }
@@ -1072,7 +1108,7 @@ function janaKataLaluan(token, namaPegawai) {
 const SH_GANTI_KJ = 'Ganti KJ';
 const GANTI_HEADERS = ['ID', 'Pengganti', 'Tarikh Mula', 'Tarikh Tamat', 'Sebab', 'Catatan', 'Dicipta Oleh', 'Dicipta'];
 const _isKJ_ = f => /ketua jurutera/i.test(String(f.peranan || ''));
-const _bolehGantiKJ_ = f => _isAdminPeranan_(f.peranan) || _isPentadbiran_(f) || _isKJ_(f);
+const _bolehGantiKJ_ = f => _ada_(f, 'gantiKJ');
 function _senaraiGantiKJ_() {
   const sh = _sheet_(SH_GANTI_KJ); if (!sh) return [];
   const td = Utilities.formatDate(new Date(), TZ_MY, 'yyyy-MM-dd');
@@ -1146,12 +1182,13 @@ function _senaraiAdminPegawai_() {
     if (!p.id) { p.id = _newId_('P') + p._row; sh.getRange(p._row, idCol).setValue(p.id); }
     const m = _mapPegawai_(p), pw = String(p.katalaluan || '');
     m.statusPw = !pw ? 'Tiada' : pw === PW_LALAI_LAMA ? 'Lalai' : /^h1\$/.test(pw) ? 'Selamat' : 'Lama';
+    m.akses = _aksesPegawai_(p);
     return m;
   }).sort(_susunPegawai_);
 }
 function getAdmin(token) {
   const a = _adminSesi_(token); if (a.err) return a.err;
-  return { success: true, pegawai: _senaraiAdminPegawai_(), cawangan: CAWANGAN.map(c => c.nama), peranan: PERANAN_LIST, saya: a.s.f.nama };
+  return { success: true, pegawai: _senaraiAdminPegawai_(), cawangan: CAWANGAN.map(c => c.nama), peranan: PERANAN_LIST, aksesList: AKSES_LIST, saya: a.s.f.nama };
 }
 function savePegawai(token, d) {
   return _withLock_(() => {
@@ -1162,13 +1199,14 @@ function savePegawai(token, d) {
     if (emel && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emel)) return { success: false, message: 'Format e-mel tidak sah.' };
     const caw = _normCaw_(d.cawangan); if (!caw) return { success: false, message: 'Pilih cawangan.' };
     const sh = _sheet_(SHEETS.PEGAWAI);
-    _ensureHeaders_(sh, ['ID', 'Nama', 'Jawatan', 'Cawangan', 'Pengkhususan', 'Gred', 'Tel', 'Email', 'Kata Laluan', 'Peranan']);
+    _ensureHeaders_(sh, ['ID', 'Nama', 'Jawatan', 'Cawangan', 'Pengkhususan', 'Gred', 'Tel', 'Email', 'Kata Laluan', 'Peranan', 'Akses']);
     const rows = _table_(sh).rows;
     const lain = rows.filter(p => String(p.id) !== String(d.id || ''));
     if (lain.some(p => _validNama_(p.nama || p.name).toLowerCase() === nama.toLowerCase())) return { success: false, message: 'Nama ini sudah ada dalam senarai pegawai.' };
     if (emel && lain.some(p => String(p.email || p.emel || '').trim().toLowerCase() === emel)) return { success: false, message: 'E-mel ini sudah digunakan oleh pegawai lain.' };
     const rec = { nama: nama, jawatan: String(d.jawatan || '').trim(), gred: String(d.gred || '').trim().toUpperCase(), cawangan: caw,
-      pengkhususan: String(d.pengkhususan || '').trim(), tel: _teks_(String(d.tel || '').trim()), email: emel, peranan: String(d.peranan || 'Pegawai').trim() };
+      pengkhususan: String(d.pengkhususan || '').trim(), tel: _teks_(String(d.tel || '').trim()), email: emel, peranan: String(d.peranan || 'Pegawai').trim(),
+      akses: (Array.isArray(d.akses) ? d.akses : []).filter(k => AKSES_KUNCI.indexOf(k) > -1).join(',') };
     if (d.id) {
       const row = _findRow_(sh, d.id); if (row < 0) return { success: false, message: 'Pegawai tidak dijumpai.' };
       const lama = _rowObj_(sh, row);
@@ -1209,7 +1247,7 @@ function _sheetBuat_(name, headers) {
 }
 const _teks_ = v => { v = v == null ? '' : String(v); return /^[=+\-@]|^\d{4}-\d{2}-\d{2}|^\d+([.\/]\d+)*$/.test(v) ? "'" + v : v; };
 const _cawPengguna_ = f => _normCaw_(f.cawangan || f.unit || '');
-const _isPentadbiran_ = f => _isAdmin_(f.peranan) || /pentadbiran/i.test(_cawPengguna_(f));
+const _isPentadbiran_ = f => _ada_(f, 'suratMasuk');
 
 function _senaraiPautan_() {
   const sh = _sheet_(SHEETS.DASHBOARD); if (!sh) return [];
@@ -1227,7 +1265,11 @@ function _senaraiPautan_() {
     return { id: d.id, cawangan: caw, jenis: jenis, jenisLain: String(d.jenislain || '').trim(), nama: d.namasubdashboard || d.nama || link, url: link, catatan: d.catatan || '', oleh: d.diciptaoleh || '' };
   }).filter(Boolean);
 }
-function _bolehUrusPautan_(f, caw) { return _isAdmin_(f.peranan) || caw === _cawPengguna_(f) || caw === CAW_UMUM && _isPentadbiran_(f); }
+function _bolehUrusPautan_(f, caw, jenis) {
+  if (jenis === 'Folder Kewangan') return _ada_(f, 'kewangan');
+  if (jenis === 'Folder Borang & Templat') return _ada_(f, 'borang');
+  return _ada_(f, 'pautan') || (!!caw && caw !== CAW_UMUM && caw === _cawPengguna_(f));
+}
 
 function savePautan(token, d) {
   return _withLock_(() => {
@@ -1235,8 +1277,8 @@ function savePautan(token, d) {
     d = d || {};
     const caw = d.cawangan === CAW_UMUM ? CAW_UMUM : _normCaw_(d.cawangan);
     if (!caw) return { success: false, message: 'Pilih cawangan.' };
-    if (!_bolehUrusPautan_(s.f, caw)) return { success: false, message: 'Anda hanya boleh menambah pautan untuk cawangan anda sendiri.' };
     const jenis = JENIS_PAUTAN.indexOf(d.jenis) > -1 || JENIS_FOLDER.indexOf(d.jenis) > -1 ? d.jenis : 'Lain-lain';
+    if (!_bolehUrusPautan_(s.f, caw, jenis)) return { success: false, message: JENIS_FOLDER.indexOf(jenis) > -1 ? 'Anda tiada akses untuk mengurus ' + jenis + '.' : 'Anda hanya boleh menambah pautan untuk cawangan anda sendiri.' };
     const jenisLain = jenis === 'Lain-lain' ? String(d.jenisLain || '').trim() : '';
     if (jenis === 'Lain-lain' && !jenisLain) return { success: false, message: 'Nyatakan jenis pautan.' };
     let url = String(d.url || '').trim();
@@ -1247,7 +1289,7 @@ function savePautan(token, d) {
     if (d.id) {
       const row = _findRow_(sh, d.id); if (row < 0) return { success: false, message: 'Pautan tidak dijumpai.' };
       const lama = _rowObj_(sh, row);
-      if (!_bolehUrusPautan_(s.f, lama.cawangan === CAW_UMUM ? CAW_UMUM : _normCaw_(lama.cawangan)) && lama.diciptaoleh !== s.f.nama) return { success: false, message: 'Tiada kebenaran mengubah pautan ini.' };
+      if (!_bolehUrusPautan_(s.f, lama.cawangan === CAW_UMUM ? CAW_UMUM : _normCaw_(lama.cawangan), lama.jenis) && lama.diciptaoleh !== s.f.nama) return { success: false, message: 'Tiada kebenaran mengubah pautan ini.' };
       _writeFields_(sh, row, rec);
     } else {
       rec.id = _newId_('PTN'); rec.diciptaoleh = _validNama_(s.f.nama); rec.dicipta = new Date().toISOString();
@@ -1262,7 +1304,7 @@ function deletePautan(token, id) {
     const sh = _sheet_(SHEETS.DASHBOARD), row = sh ? _findRow_(sh, id) : -1;
     if (row < 0) return { success: false, message: 'Pautan tidak dijumpai.' };
     const lama = _rowObj_(sh, row);
-    if (!_bolehUrusPautan_(s.f, lama.cawangan === CAW_UMUM ? CAW_UMUM : _normCaw_(lama.cawangan)) && lama.diciptaoleh !== s.f.nama) return { success: false, message: 'Tiada kebenaran memadam pautan ini.' };
+    if (!_bolehUrusPautan_(s.f, lama.cawangan === CAW_UMUM ? CAW_UMUM : _normCaw_(lama.cawangan), lama.jenis) && lama.diciptaoleh !== s.f.nama) return { success: false, message: 'Tiada kebenaran memadam pautan ini.' };
     sh.deleteRow(row);
     return { success: true, pautan: _senaraiPautan_() };
   });
@@ -1352,7 +1394,7 @@ function getSurat(token) {
   const keluar = _table_(_sheetBuat_(SH_KELUAR, KELUAR_HEADERS)).rows.map(_mapKeluar_)
     .filter(k => admin || tadbir || k.penyedia === me || k.penyemak === me || (k.cawangan === caw && /ketua/i.test(s.f.peranan))).reverse();
   const tet = _tetapanSurat_(), em = s.emel;
-  return { success: true, masuk: masuk, keluar: keluar, penyemak: _penyemakList_(), bolehDaftar: tadbir, admin: admin,
+  return { success: true, masuk: masuk, keluar: keluar, penyemak: _penyemakList_(), bolehDaftar: tadbir, admin: admin, bolehTetapan: _ada_(s.f, 'tetapanSurat'),
     tetapan: { kepala: tet.kepala || KEPALA_SURAT_LALAI, adaLogo: !!tet.logoId, lakaranLogo: tet.logoLak || '' },
     saya: { lakaranTtd: tet['ttdLak:' + em] || '', lakaranCop: tet['copLak:' + em] || '' } };
 }
@@ -1563,7 +1605,7 @@ function uploadTtdCop(token, jenis, d, untukNama) {
     if (['ttd', 'cop'].indexOf(jenis) < 0) return { success: false, message: 'Jenis tidak sah.' };
     let em = s.emel;
     if (untukNama && untukNama !== _validNama_(s.f.nama)) {
-      if (!_isAdmin_(s.f.peranan)) return { success: false, message: 'Hanya pentadbir boleh memuat naik bagi pihak pegawai lain.' };
+      if (!_ada_(s.f, 'tetapanSurat')) return { success: false, message: 'Anda tiada akses untuk memuat naik bagi pihak pegawai lain.' };
       em = _emelNama_(untukNama).toLowerCase(); if (!em) return { success: false, message: 'Pegawai itu tiada e-mel.' };
     }
     const tet = _tetapanSurat_(), kId = jenis + 'Id:' + em, kLak = jenis + 'Lak:' + em, lama = tet[kId];
@@ -1579,7 +1621,7 @@ function uploadTtdCop(token, jenis, d, untukNama) {
 function saveKepalaSurat(token, kepala, logo) {
   return _withLock_(() => {
     const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
-    if (!_isAdmin_(s.f.peranan)) return { success: false, message: 'Hanya pentadbir boleh menukar kepala surat.' };
+    if (!_ada_(s.f, 'tetapanSurat')) return { success: false, message: 'Anda tiada akses untuk menukar kepala surat.' };
     if (kepala != null) _setTetapanSurat_('kepala', String(kepala));
     if (logo && logo.data) {
       const lama = _tetapanSurat_().logoId;
@@ -1617,7 +1659,7 @@ function uploadFotoPegawai(token, nama, lakaran) {
     const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
     nama = _validNama_(nama);
     if (!nama) return { success: false, message: 'Pegawai tidak sah.' };
-    if (nama !== _validNama_(s.f.nama) && !_isAdmin_(s.f.peranan)) return { success: false, message: 'Hanya pentadbir boleh menukar gambar pegawai lain.' };
+    if (nama !== _validNama_(s.f.nama) && !_ada_(s.f, 'direktori')) return { success: false, message: 'Anda tiada akses untuk menukar gambar pegawai lain.' };
     if (!_table_(_sheet_(SHEETS.PEGAWAI)).rows.some(r => _validNama_(r.nama || r.name) === nama)) return { success: false, message: 'Pegawai tidak dijumpai.' };
     lakaran = String(lakaran || '');
     if (lakaran && (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(lakaran) || lakaran.length > 45000)) return { success: false, message: 'Gambar tidak sah atau terlalu besar.' };

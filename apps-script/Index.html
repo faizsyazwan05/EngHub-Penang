@@ -183,6 +183,13 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 .overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;z-index:200;padding:16px}
 .modal{width:100%;max-width:500px;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:22px;max-height:92vh;overflow-y:auto;position:relative;box-shadow:0 20px 50px rgba(0,0,0,.25)}
 .modal.modal-lg{max-width:640px}
+.aks-grid{display:grid;gap:6px}
+.aks{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--border);border-radius:10px;padding:9px 11px;cursor:pointer;background:var(--surface)}
+.aks input{margin-top:3px;flex:none}.aks b{font-size:13px;display:block}.aks small{font-size:11.5px;color:var(--txt-3)}
+.aks:has(input:checked){border-color:var(--brand);background:color-mix(in srgb,var(--brand) 7%,var(--surface))}
+.aks.dis{opacity:.65;cursor:default}
+.aks-sum{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-bottom:16px}
+.aks-sum .card{margin:0;padding:12px 14px}.aks-sum h4{font-size:13px;margin-bottom:6px}.aks-sum .nm{display:flex;flex-wrap:wrap;gap:4px}
 /* V1.9 Surat keluar: borang + draf surat (gaya SEMAK) */
 .modal.modal-surat{max-width:1180px;padding:20px 22px}
 .sk-split{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:18px;align-items:start}
@@ -777,13 +784,13 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 
       <!-- TAB 7: KEWANGAN -->
       <section class="tab-panel" id="tab7">
-        <div class="page-h"><div><h2>Kewangan</h2><p>Folder dokumen kewangan Bahagian Perkhidmatan Kejuruteraan JKN Pulau Pinang</p></div><button type="button" class="btn btn-primary hidden fld-add" onclick="openPautan('', 'Folder Kewangan')">+ Tambah Pautan Folder</button></div>
+        <div class="page-h"><div><h2>Kewangan</h2><p>Folder dokumen kewangan Bahagian Perkhidmatan Kejuruteraan JKN Pulau Pinang</p></div><button type="button" class="btn btn-primary hidden fld-add" data-akses="kewangan" onclick="openPautan('', 'Folder Kewangan')">+ Tambah Pautan Folder</button></div>
         <div id="fldKewangan"></div>
       </section>
 
       <!-- TAB 8: BORANG & TEMPLAT -->
       <section class="tab-panel" id="tab8">
-        <div class="page-h"><div><h2>Borang & Templat</h2><p>Folder borang dan templat rasmi Bahagian Perkhidmatan Kejuruteraan JKN Pulau Pinang</p></div><button type="button" class="btn btn-primary hidden fld-add" onclick="openPautan('', 'Folder Borang & Templat')">+ Tambah Pautan Folder</button></div>
+        <div class="page-h"><div><h2>Borang & Templat</h2><p>Folder borang dan templat rasmi Bahagian Perkhidmatan Kejuruteraan JKN Pulau Pinang</p></div><button type="button" class="btn btn-primary hidden fld-add" data-akses="borang" onclick="openPautan('', 'Folder Borang & Templat')">+ Tambah Pautan Folder</button></div>
         <div id="fldBorang"></div>
       </section>
 
@@ -791,6 +798,10 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
       <section class="tab-panel" id="tab9">
         <div class="page-h"><div><h2>Pentadbir</h2><p>Urus pegawai, kata laluan dan tetapan sistem</p></div><button type="button" class="btn btn-primary" onclick="openPegawai()">+ Tambah Pegawai</button></div>
         <div class="bento bento-4" id="admKpi" style="margin-bottom:14px"></div>
+        <div class="card" style="margin-bottom:14px">
+          <div class="card-h"><h3>Akses Pegawai</h3><span class="muted" style="font-size:12px">Klik nama pegawai di bawah untuk beri atau tarik balik akses</span></div>
+          <div class="aks-sum" id="admAkses"></div>
+        </div>
         <div class="card" style="margin-bottom:14px">
           <div class="card-h"><h3>Tetapan Pantas</h3></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -865,6 +876,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
     <div class="field"><label>No. Telefon</label><input type="text" id="pgTel"></div>
   </div>
   <div class="field"><label>Pengkhususan (pilihan)</label><input type="text" id="pgKhusus"></div>
+  <div class="field"><label>Akses tambahan</label><p class="muted" style="font-size:12px;margin:-2px 0 8px">Peranan menentukan jawatan dan penyemak surat. Akses di bawah diberi berasingan untuk kerja tertentu.</p><div id="pgAkses" class="aks-grid"></div></div>
   <p class="muted hidden" id="pgNotaNama" style="font-size:12px">Menukar nama tidak mengubah nama dalam tugasan atau planner lama.</p>
   <div id="pgPwBox" class="hidden" style="border-top:1px solid var(--border);margin-top:12px;padding-top:12px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-size:13px">Kata laluan: <b id="pgPwSt"></b></span><button type="button" class="btn btn-sm" id="btnPgJana" onclick="admJana()">Jana kata laluan sementara</button></div>
@@ -1151,6 +1163,7 @@ const SUMBER_TXT = { manual: 'Manual', planner: 'Planner', auto: 'Auto' };
 const shortName = n => String(n || '').split(/ bin | binti | a\/l | a\/p /i)[0];
 const initials = n => String(n || '?').replace(/^(Ir\.|Ts\.|Dr\.|\s)+/gi, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 const isAdmin = () => !!(CURRENT_USER && /admin/i.test(CURRENT_USER.peranan || ''));
+const ada = k => isAdmin() || !!(CURRENT_USER && (CURRENT_USER.akses || []).indexOf(k) > -1);
 const showModal = id => $(id).classList.remove('hidden');
 const closeModal = id => $(id).classList.add('hidden');
 const upsert = (arr, rec) => { const i = arr.findIndex(x => x.id === rec.id); if (i > -1) arr[i] = rec; else arr.push(rec); };
@@ -1393,7 +1406,7 @@ function renderTop() {
 }
 
 /* PENGGANTIAN TUGAS KETUA JURUTERA */
-const bolehGkj = () => isAdmin() || /pentadbiran/i.test(normCaw(CURRENT_USER.cawangan)) || /ketua jurutera/i.test(CURRENT_USER.peranan || '');
+const bolehGkj = () => ada('gantiKJ');
 function renderGkj() {
   const td = todayStr(), list = DATA.gantiKJ || [], cur = list.filter(g => g.tarikhMula <= td && g.tarikhTamat >= td), up = list.filter(g => g.tarikhMula > td);
   const kj = (DATA.pegawai || []).find(p => /ketua jurutera/i.test(p.peranan || ''));
@@ -1821,7 +1834,7 @@ function renderDirektori() {
   $('drList').innerHTML = list.length ? cs.map(c => '<div class="caw-h ' + cawCls(c) + '">' + esc(cawKod(c) ? cawKod(c) + ' · ' + c : c) + '<small>' + list.filter(p => p.cawangan === c).length + ' pegawai</small></div>' +
     '<div class="dr-grid">' + list.filter(p => p.cawangan === c).map(drKad).join('') + '</div>').join('') : '<div class="card"><div class="empty">Tiada pegawai sepadan.</div></div>';
 }
-function bolehFoto(nama) { return isAdmin() || nama === CURRENT_USER.nama; }
+function bolehFoto(nama) { return ada('direktori') || nama === CURRENT_USER.nama; }
 function openDr(nama) {
   const p = DATA.pegawai.find(x => x.nama === nama); if (!p) return;
   DR_NAMA = nama;
@@ -2335,8 +2348,9 @@ function markAllNotif() {
 let PTN_FILTER = 'Semua';
 const tok = () => localStorage.getItem('enghub_token');
 const myCaw = () => normCaw(CURRENT_USER.cawangan);
-const isTadbir = () => isAdmin() || /pentadbiran/i.test(myCaw());
-const bolehUrusPtn = p => isAdmin() || p.cawangan === myCaw() || (p.cawangan === DATA.cawUmum && isTadbir()) || p.oleh === CURRENT_USER.nama;
+const JENIS_AKSES = { 'Folder Kewangan': 'kewangan', 'Folder Borang & Templat': 'borang' };
+const bolehCawPtn = (c, jenis) => JENIS_AKSES[jenis] ? ada(JENIS_AKSES[jenis]) : ada('pautan') || (c !== DATA.cawUmum && c === myCaw());
+const bolehUrusPtn = p => bolehCawPtn(p.cawangan, p.jenis) || p.oleh === CURRENT_USER.nama;
 function cawPautanList() { return [DATA.cawUmum].concat(CAWANGAN.map(c => c.nama)); }
 function renderHub() {
   const fj = DATA.jenisFolder || [], all = (DATA.pautan || []).filter(p => fj.indexOf(p.jenis) < 0), jenisL = DATA.jenisPautan || [];
@@ -2361,7 +2375,8 @@ function openPautan(id, jenisTetap) {
   const p = id ? DATA.pautan.find(x => x.id === id) : null;
   const fj = DATA.jenisFolder || [];
   if (p && fj.indexOf(p.jenis) > -1) jenisTetap = p.jenis;
-  const opts = cawPautanList().filter(c => isAdmin() || c === myCaw() || (c === DATA.cawUmum && isTadbir()) || (p && c === p.cawangan));
+  const opts = cawPautanList().filter(c => (jenisTetap ? ada(JENIS_AKSES[jenisTetap]) : bolehCawPtn(c, '')) || (p && c === p.cawangan));
+  if (!opts.length) return alert('Anda tiada akses untuk menambah pautan ini.');
   $('ptnCaw').innerHTML = opts.map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
   $('ptnJenis').innerHTML = (jenisTetap ? [jenisTetap] : (DATA.jenisPautan || [])).map(j => '<option>' + esc(j) + '</option>').join('');
   $('ptnId').value = p ? p.id : '';
@@ -2387,7 +2402,7 @@ function deletePautan() {
 
 function renderFolder() {
   const fj = DATA.jenisFolder || [];
-  document.querySelectorAll('.fld-add').forEach(b => b.classList.toggle('hidden', !isTadbir()));
+  document.querySelectorAll('.fld-add').forEach(b => b.classList.toggle('hidden', !ada(b.dataset.akses)));
   [['Folder Kewangan', 'fldKewangan', 'wallet', 'Kewangan'], ['Folder Borang & Templat', 'fldBorang', 'folder', 'Borang & Templat']].forEach(([j, el, ico, lbl]) => {
     if (!$(el)) return;
     const ls = (DATA.pautan || []).filter(p => p.jenis === j).sort((a, b) => (a.cawangan === DATA.cawUmum ? -1 : 0) - (b.cawangan === DATA.cawUmum ? -1 : 0) || a.nama.localeCompare(b.nama));
@@ -2395,7 +2410,7 @@ function renderFolder() {
       '<div class="card fld"><div class="fi">' + ic(ico) + '</div><div class="ft"><b title="' + esc(p.nama) + '">' + esc(p.nama) + '</b><small>' + esc([p.cawangan === DATA.cawUmum ? '' : cawKod(p.cawangan) || p.cawangan, p.catatan].filter(Boolean).join(' · ') || 'Google Drive') + '</small></div>' +
       '<a class="btn btn-primary btn-sm" href="' + esc(p.url) + '" target="_blank" rel="noopener">Buka</a>' +
       (bolehUrusPtn(p) ? '<button type="button" class="btn btn-sm btn-ico" title="Ubah" onclick="openPautan(\'' + esc(p.id) + '\')">' + ic('edit') + '</button>' : '') + '</div>').join('') + '</div>'
-      : '<div class="card"><div class="empty">Pautan folder ' + esc(lbl) + ' belum ditetapkan.' + (isTadbir() ? ' Tekan <b>+ Tambah Pautan Folder</b> untuk menambah pautan folder Google Drive.' : '') + '</div></div>';
+      : '<div class="card"><div class="empty">Pautan folder ' + esc(lbl) + ' belum ditetapkan.' + (ada(JENIS_AKSES[j]) ? ' Tekan <b>+ Tambah Pautan Folder</b> untuk menambah pautan folder Google Drive.' : '') + '</div></div>';
   });
 }
 
@@ -2412,6 +2427,8 @@ function renderAdmin() {
   const P = ADM.pegawai, q = ($('admCari').value || '').toLowerCase().trim();
   const k = [['Jumlah Pegawai', P.length, 'var(--brand)'], ['Kata Laluan Lalai', P.filter(p => p.statusPw === 'Lalai').length, 'var(--warn)'],
     ['Tiada E-mel', P.filter(p => !p.email).length, 'var(--danger)'], ['Ketua Cawangan', P.filter(p => /ketua cawangan/i.test(p.peranan)).length, 'var(--txt)']];
+  $('admAkses').innerHTML = (ADM.aksesList || []).map(a => { const ps = P.filter(p => !/admin/i.test(p.peranan) && (p.akses || []).indexOf(a.k) > -1);
+    return '<div class="card"><h4>' + esc(a.label) + '</h4><div class="nm">' + (ps.length ? ps.map(p => '<span class="badge b-muted" style="cursor:pointer" onclick="openPegawai(\'' + esc(p.id) + '\')">' + esc(shortName(p.nama)) + '</span>').join('') : '<span class="muted" style="font-size:12px">Admin sahaja</span>') + '</div></div>'; }).join('');
   $('admKpi').innerHTML = k.map(x => '<div class="kpi" style="--kc:' + x[2] + ';cursor:default"><span>' + x[0] + '</span><b>' + x[1] + '</b></div>').join('');
   const f = P.filter(p => !q || [p.nama, p.email, p.gred, p.jawatan, p.peranan, cawKod(p.cawangan)].join(' ').toLowerCase().indexOf(q) > -1);
   const cs = Array.from(new Set(f.map(p => p.cawangan)));
@@ -2421,6 +2438,7 @@ function renderAdmin() {
       return '<div class="adm-row" onclick="openPegawai(\'' + esc(p.id) + '\')"><div class="avatar" style="width:34px;height:34px;font-size:12px;flex:none">' + esc(initials(p.nama)) + '</div>' +
         '<div class="t"><b>' + esc(p.nama) + '</b><small>' + esc([p.jawatan, p.gred, p.email || 'tiada e-mel'].filter(Boolean).join(' · ')) + '</small></div>' +
         (/ketua|admin/i.test(p.peranan) && p.peranan !== 'Pegawai' ? '<span class="badge b-purple">' + esc(p.peranan) + '</span>' : '') +
+        (!/admin/i.test(p.peranan) && (p.akses || []).length ? '<span class="badge b-info" title="' + esc((p.akses || []).map(k => (ADM.aksesList.find(a => a.k === k) || {}).label).join(', ')) + '">' + p.akses.length + ' akses</span>' : '') +
         '<span class="badge ' + st[0] + '" title="Kata laluan">' + esc(st[1]) + '</span></div>';
     }).join('') + '</div>').join('') : '<div class="empty">Tiada pegawai sepadan.</div>';
 }
@@ -2437,11 +2455,15 @@ function openPegawai(id) {
   $('pgNotaNama').classList.toggle('hidden', !p); $('btnDelPg').classList.toggle('hidden', !p || p.nama === CURRENT_USER.nama);
   $('pgPwBox').classList.toggle('hidden', !p); $('pgJanaHasil').classList.add('hidden'); $('pgJanaHasil').innerHTML = '';
   if (p) $('pgPwSt').textContent = (PW_ST[p.statusPw] || PW_ST.Tiada)[1];
+  const aksAdmin = /admin/i.test(p ? p.peranan : ''), ak = (p && p.akses) || [];
+  $('pgAkses').innerHTML = ((ADM && ADM.aksesList) || []).map(a => '<label class="aks' + (aksAdmin ? ' dis' : '') + '"><input type="checkbox" value="' + esc(a.k) + '"' + (aksAdmin || ak.indexOf(a.k) > -1 ? ' checked' : '') + (aksAdmin ? ' disabled' : '') + '><span><b>' + esc(a.label) + '</b><small>' + esc(a.d) + '</small></span></label>').join('') +
+    (aksAdmin ? '<p class="muted" style="font-size:12px">Admin sentiasa ada semua akses.</p>' : '');
   showModal('pegawaiModal');
 }
 function submitPegawai() {
   const d = { id: $('pgId').value, nama: $('pgNama').value.trim(), jawatan: $('pgJawatan').value.trim(), gred: $('pgGred').value.trim(), cawangan: $('pgCaw').value,
-    peranan: $('pgPeranan').value, email: $('pgEmel').value.trim(), tel: $('pgTel').value.trim(), pengkhususan: $('pgKhusus').value.trim() };
+    peranan: $('pgPeranan').value, email: $('pgEmel').value.trim(), tel: $('pgTel').value.trim(), pengkhususan: $('pgKhusus').value.trim(),
+    akses: Array.from(document.querySelectorAll('#pgAkses input:checked:not(:disabled)')).map(i => i.value) };
   if (!d.nama) return alert('Isi nama pegawai.');
   gs('savePegawai', [tok(), d], r => {
     ADM.pegawai = r.pegawai; renderAdmin(); closeModal('pegawaiModal'); showToast(d.id ? 'Maklumat pegawai dikemas kini' : 'Pegawai ditambah'); refreshData();
@@ -2653,7 +2675,7 @@ function hantarSemak(kep) {
 // Tandatangan & cop
 let TTD_UNTUK = '';
 function renderTtd() {
-  const s = SURAT.saya, admin = SURAT.admin;
+  const s = SURAT.saya, admin = SURAT.bolehTetapan || SURAT.admin;
   const kotak = (jenis, label, lak) => '<div class="card" style="margin:0"><div class="card-h"><h3>' + label + '</h3></div><div class="ttd-prev">' + (lak ? '<img src="' + esc(lak) + '" alt="">' : '<span class="muted" style="font-size:12px">Belum dimuat naik</span>') + '</div>' +
     '<div style="display:flex;gap:6px"><label class="btn btn-sm" style="flex:1;text-align:center;cursor:pointer">Muat naik<input type="file" accept="image/png,image/jpeg" class="hidden" onchange="muatTtd(\'' + jenis + '\', this)"></label>' + (lak ? '<button type="button" class="btn btn-sm btn-danger" onclick="buangTtd(\'' + jenis + '\')">Buang</button>' : '') + '</div></div>';
   const untuk = TTD_UNTUK && TTD_UNTUK !== CURRENT_USER.nama;
