@@ -443,6 +443,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></symbol>
 <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></symbol>
 <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></symbol>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></symbol>
 <symbol id="i-tasks" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></symbol>
 <symbol id="i-move" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></symbol>
@@ -537,6 +538,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
     </nav>
 
     <div class="side-foot">
+      <button type="button" class="nav-btn" onclick="kongsiEngHub()"><svg class="ic"><use href="#i-share"/></svg>Kongsi EngHub</button>
       <button type="button" class="nav-btn" onclick="refreshData()"><svg class="ic"><use href="#i-refresh"/></svg>Muat Semula Data</button>
       <button type="button" class="nav-btn" onclick="toggleTheme()"><svg class="ic"><use href="#i-sun"/></svg><span id="themeLbl">Mod Gelap</span></button>
       <button type="button" class="nav-btn danger" onclick="confirmLogout()"><svg class="ic"><use href="#i-out"/></svg>Log Keluar</button>
@@ -554,6 +556,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
       </div>
       <div class="mhead-r">
         <button type="button" class="btn btn-ico bell" onclick="openNotif()" title="Notifikasi"><svg class="ic"><use href="#i-bell"/></svg><span class="bell-badge hidden"></span></button>
+        <button type="button" class="btn btn-ico" onclick="kongsiEngHub()" title="Kongsi EngHub"><svg class="ic"><use href="#i-share"/></svg></button>
         <button type="button" class="btn btn-ico" onclick="toggleTheme()" title="Tukar tema"><svg class="ic"><use href="#i-sun"/></svg></button>
         <button type="button" class="btn btn-ico btn-danger" onclick="confirmLogout()" title="Log Keluar"><svg class="ic"><use href="#i-out"/></svg></button>
       </div>
@@ -1869,6 +1872,28 @@ function renderFungsi() {
   }).join('') + '</div><p class="muted" style="font-size:11.5px;margin-top:12px">Sumber: Memo Penstrukturan dan Pengukuhan Fungsi Kejuruteraan BPKj JKNPP (Lampiran B), 2 Disember 2026.</p>';
 }
 
+/* Kongsi pautan EngHub (gaya PANTAU): kongsi asli di telefon, salin pautan di komputer. */
+const ENGHUB_URL = 'https://faizsyazwan05.github.io/EngHub-Penang/';
+function kongsiEngHub() {
+  kongsiTeks('EngHub Penang', 'EngHub Penang: dashboard tugasan, pergerakan, planner dan surat BPKj JKN Pulau Pinang.\nLog masuk dengan akaun MOH: ' + ENGHUB_URL, ENGHUB_URL, 'Pautan EngHub');
+}
+function kongsiPautan(id) {
+  const p = (DATA.pautan || []).find(x => x.id === id); if (!p) return;
+  kongsiTeks(p.nama, p.nama + (p.catatan ? ' (' + p.catatan + ')' : '') + '\n' + p.url, p.url, 'Pautan ' + p.nama);
+}
+function kongsiTeks(tajuk, teks, url, label) {
+  const salin = () => {
+    const ok = () => showToast(label + ' disalin. Tampal dalam WhatsApp, emel atau Telegram.');
+    const lama = () => {
+      const t = document.createElement('textarea'); t.value = teks; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.appendChild(t); t.select(); let berjaya = false; try { berjaya = document.execCommand('copy'); } catch (e) {} t.remove();
+      if (berjaya) ok(); else window.prompt('Salin pautan di bawah:', url);
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(teks).then(ok, lama); else lama();
+  };
+  if (navigator.share && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) navigator.share({ title: tajuk, text: teks }).catch(e => { if (!e || e.name !== 'AbortError') salin(); });
+  else salin();
+}
 // Entri sehari seorang pegawai: Program dahulu sebagai rujukan; catatan planner yang sama dengan program disembunyikan; disusun ikut masa mula.
 function entriPegawai(nama, ds) {
   const ms = DATA.mesyuarat.filter(m => ds >= m.tarikh && ds <= (m.tarikhTamat || m.tarikh) && isInvited(m, nama) && (m.rsvp || {})[nama] !== 'Tidak Hadir');
@@ -2294,6 +2319,7 @@ function renderHub() {
         const sub = ls.filter(p => p.jenis === j).sort((a, b) => (a.jenisLain || '').localeCompare(b.jenisLain || '') || a.nama.localeCompare(b.nama));
         return '<div class="ptn-jenis">' + esc(j) + '</div><div class="ptn-grid">' + sub.map(p =>
           '<div class="ptn ' + cawCls(c) + '"><a class="t" href="' + esc(p.url) + '" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><b title="' + esc(p.nama) + '">' + esc(p.nama) + '</b><small>' + esc([p.jenis === 'Lain-lain' ? p.jenisLain : '', p.catatan].filter(Boolean).join(' · ') || new URL(p.url, location.href).hostname) + '</small></a>' +
+          '<button type="button" class="btn btn-sm btn-ico" title="Kongsi pautan" data-id="' + esc(p.id) + '" onclick="kongsiPautan(this.dataset.id)">' + ic('share') + '</button>' +
           (bolehUrusPtn(p) ? '<button type="button" class="btn btn-sm btn-ico" title="Ubah" onclick="openPautan(\'' + esc(p.id) + '\')">' + ic('edit') + '</button>' : '') + '</div>').join('') + '</div>';
       }).join('') + '</div>';
   }).join('') || '<div class="card"><div class="empty">Tiada pautan untuk cawangan ini.</div></div>';
