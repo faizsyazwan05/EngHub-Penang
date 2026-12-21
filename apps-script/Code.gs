@@ -1603,3 +1603,25 @@ function sediakanSurat() {
   _folderSurat_('Surat Masuk'); _folderSurat_('Surat Keluar');
   Logger.log('Folder surat: ' + _folderSurat_().getUrl());
 }
+
+// ---------- Foto pegawai (Direktori) ----------
+// Disimpan sebagai lakaran JPEG kecil (≤ 45 KB) dalam helaian Tetapan Surat, kunci 'foto:<nama>'.
+function getFotoPegawai(token) {
+  const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+  const tet = _tetapanSurat_(), foto = {};
+  Object.keys(tet).forEach(k => { if (k.indexOf('foto:') === 0 && tet[k]) foto[k.slice(5)] = String(tet[k]); });
+  return { success: true, foto: foto };
+}
+function uploadFotoPegawai(token, nama, lakaran) {
+  return _withLock_(() => {
+    const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+    nama = _validNama_(nama);
+    if (!nama) return { success: false, message: 'Pegawai tidak sah.' };
+    if (nama !== _validNama_(s.f.nama) && !_isAdmin_(s.f.peranan)) return { success: false, message: 'Hanya pentadbir boleh menukar gambar pegawai lain.' };
+    if (!_table_(_sheet_(SHEETS.PEGAWAI)).rows.some(r => _validNama_(r.nama || r.name) === nama)) return { success: false, message: 'Pegawai tidak dijumpai.' };
+    lakaran = String(lakaran || '');
+    if (lakaran && (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(lakaran) || lakaran.length > 45000)) return { success: false, message: 'Gambar tidak sah atau terlalu besar.' };
+    _setTetapanSurat_('foto:' + nama, lakaran);
+    return { success: true };
+  });
+}
