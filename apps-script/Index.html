@@ -2013,7 +2013,8 @@ function renderOrg() {
   const peg = DATA.pegawai, kj = peg.find(isKJ), td = todayStr();
   const gkj = (DATA.gantiKJ || []).find(g => g.tarikhMula <= td && g.tarikhTamat >= td);
   const cols = CAWANGAN.map(c => ({ c: c, ps: peg.filter(p => p.cawangan === c.nama && p !== kj) })).filter(x => x.ps.length);
-  $('drOrg').innerHTML = '<div class="card" style="overflow-x:auto"><div class="org">' +
+  $('drOrg').innerHTML = '<div style="display:flex;justify-content:flex-end;margin-bottom:10px"><button type="button" class="btn btn-primary btn-sm" onclick="cetakOrg()">' + ic('download') + 'Muat Turun PDF</button></div>' +
+    '<div class="card" style="overflow-x:auto" id="orgKad"><div class="org">' +
     '<div class="org-top"><span class="org-pkn">Pengarah Kesihatan Negeri Pulau Pinang</span><div class="org-v"></div>' +
     (kj ? '<button type="button" class="org-node kj" data-n="' + esc(kj.nama) + '" onclick="openDr(this.dataset.n)">' + avatar(kj.nama, 52) + '<span><small>Bahagian Perkhidmatan Kejuruteraan</small><b>' + esc(kj.nama) + '</b><small>Ketua Jurutera Negeri' + (kj.gred ? ', ' + esc(kj.gred) : '') + '</small>' +
       (gkj ? '<small style="color:var(--warn);font-weight:800">Pemangku hari ini: ' + esc(shortName(gkj.pengganti)) + '</small>' : '') + '</span></button>' : '<div class="org-node kj"><b>Ketua Jurutera Negeri</b></div>') +
@@ -2023,6 +2024,23 @@ function renderOrg() {
       return '<div class="org-col ' + cawCls(x.c.nama) + '"><h4>' + esc(x.c.kod) + '<small>' + esc(x.c.nama.replace(/\s*\([A-Z]+\)$/, '')) + '</small></h4>' + kc.map(p => orgOrang(p, true)).join('') + lain.map(p => orgOrang(p, false)).join('') + '</div>';
     }).join('') + '</div></div>' +
     '<p class="muted" style="font-size:11.5px;margin-top:14px">Struktur berkuat kuasa 1 Disember 2026. Disusun ikut gred, dan dikemas kini automatik daripada senarai pegawai.</p></div>';
+}
+// Cetak / simpan carta organisasi sebagai PDF (A3 landskap, tema terang)
+function cetakOrg() {
+  const kad = $('orgKad'); if (!kad) return;
+  const css = Array.from(document.querySelectorAll('style')).map(x => x.textContent).join('\n');
+  const w = window.open('', '_blank'); if (!w) return alert('Benarkan tetingkap timbul (pop-up) untuk memuat turun PDF.');
+  const tarikh = new Date().toLocaleDateString('ms-MY', { day: 'numeric', month: 'long', year: 'numeric' });
+  w.document.write('<!DOCTYPE html><html lang="ms"><head><meta charset="utf-8"><title>Carta Organisasi BPKj JKN Pulau Pinang</title><style>' + css +
+    '\nhtml,body{background:#fff!important}body{padding:18px;font-family:Inter,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+    '.card{box-shadow:none!important;border:none!important;overflow:visible!important}.org-row{overflow:visible!important}.org-p,.org-node{cursor:default}' +
+    '.pt-h{text-align:center;margin-bottom:14px}.pt-h h1{font-size:18px;color:#0f766e;margin:0}.pt-h p{font-size:11px;color:#475569;margin:3px 0 0}' +
+    '.noprint{display:flex;gap:8px;justify-content:flex-end;margin-bottom:10px}.noprint button{padding:8px 14px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer}.noprint .p{background:#0f766e;color:#fff;border-color:#0f766e}' +
+    '@page{size:A3 landscape;margin:10mm}@media print{.noprint{display:none!important}body{padding:0}}</style></head><body data-theme="light">' +
+    '<div class="noprint"><button onclick="window.close()">Tutup</button><button class="p" onclick="window.print()">Cetak / Simpan PDF</button></div>' +
+    '<div class="pt-h"><h1>CARTA ORGANISASI BAHAGIAN PERKHIDMATAN KEJURUTERAAN</h1><p>Jabatan Kesihatan Negeri Pulau Pinang · Dijana daripada EngHub pada ' + tarikh + '</p></div>' +
+    kad.innerHTML + '<script>window.onload=function(){setTimeout(function(){window.print();},500);};<\/script></body></html>');
+  w.document.close();
 }
 function renderFungsi() {
   const peg = DATA.pegawai;
