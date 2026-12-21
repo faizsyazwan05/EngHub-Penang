@@ -1510,7 +1510,7 @@ function _binaDoc_(k, docId, lulus) {
   const tanpaSempadan = t => { t.setBorderWidth(0); return t; };
   const isiSel = (sel, baris, o) => {
     sel.setPaddingTop(0).setPaddingBottom(0).setPaddingLeft(2).setPaddingRight(2);
-    baris.forEach((l, i) => { const pr = i === 0 ? sel.getChild(0).asParagraph() : sel.appendParagraph(''); pr.setText(l); pr.setFontFamily('Arial').setFontSize(o.sz(i)).setBold(o.b(i)).setSpacingAfter(0).setSpacingBefore(0).setLineSpacing(1).setForegroundColor('#000000'); });
+    baris.forEach((l, i) => { const pr = i === 0 ? sel.getChild(0).asParagraph() : sel.appendParagraph(' '); pr.setText(String(l || ' ')); pr.setFontFamily('Arial').setFontSize(o.sz(i)).setBold(o.b(i)).setSpacingAfter(0).setSpacingBefore(0).setLineSpacing(1).setForegroundColor('#000000'); });
   };
 
   // 1. Kepala surat: logo | alamat JKN | hubungan
