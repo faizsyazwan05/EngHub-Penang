@@ -1654,6 +1654,41 @@ function getFotoPegawai(token) {
   Object.keys(tet).forEach(k => { if (k.indexOf('foto:') === 0 && tet[k]) foto[k.slice(5)] = String(tet[k]); });
   return { success: true, foto: foto };
 }
+// Import gambar pegawai dari folder Google Drive: senarai fail gambar (rekursif) dan ambil kandungan satu fail.
+function senaraiGambarDrive(token, pautan) {
+  const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+  if (!_ada_(s.f, 'direktori')) return { success: false, message: 'Anda tiada akses untuk mengurus gambar direktori.' };
+  const m = String(pautan || '').match(/folders\/([A-Za-z0-9_-]{10,})/) || String(pautan || '').match(/[?&]id=([A-Za-z0-9_-]{10,})/) || String(pautan || '').match(/^([A-Za-z0-9_-]{20,})$/);
+  if (!m) return { success: false, message: 'Pautan folder Google Drive tidak sah.' };
+  let akar; try { akar = DriveApp.getFolderById(m[1]); akar.getName(); } catch (e) { return { success: false, message: 'Folder tidak dapat dibuka. Pastikan akaun anda boleh melihat folder ini.' }; }
+  const out = [];
+  const jalan = (fd, laluan, dalam) => {
+    const fs = fd.getFiles();
+    while (fs.hasNext() && out.length < 300) {
+      const f = fs.next(), mt = f.getMimeType();
+      if (/^image\//.test(mt)) out.push({ id: f.getId(), nama: f.getName(), folder: laluan.join(' / '), saiz: f.getSize() });
+    }
+    if (dalam >= 4) return;
+    const sub = fd.getFolders();
+    while (sub.hasNext() && out.length < 300) { const x = sub.next(); jalan(x, laluan.concat([x.getName()]), dalam + 1); }
+  };
+  jalan(akar, [], 0);
+  const tet = _tetapanSurat_();
+  return { success: true, folder: akar.getName(), fail: out, ada: _pegawaiSemua_().map(p => _validNama_(p.nama)).filter(n => tet['foto:' + n]) };
+}
+function ambilGambarDrive(token, fileId) {
+  const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+  if (!_ada_(s.f, 'direktori')) return { success: false, message: 'Tiada akses.' };
+  let f; try { f = DriveApp.getFileById(String(fileId || '')); } catch (e) { return { success: false, message: 'Fail tidak dijumpai.' }; }
+  if (!/^image\//.test(f.getMimeType())) return { success: false, message: 'Bukan fail gambar.' };
+  let b = null;
+  try { b = f.getThumbnail(); } catch (e) {}
+  if (!b || b.getBytes().length < 2000) {
+    if (f.getSize() > 12 * 1024 * 1024) return { success: false, message: 'Gambar terlalu besar (melebihi 12 MB).' };
+    b = f.getBlob();
+  }
+  return { success: true, data: 'data:' + (b.getContentType() || 'image/png') + ';base64,' + Utilities.base64Encode(b.getBytes()) };
+}
 function uploadFotoPegawai(token, nama, lakaran) {
   return _withLock_(() => {
     const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };

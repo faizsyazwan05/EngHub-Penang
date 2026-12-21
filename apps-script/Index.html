@@ -142,10 +142,17 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 /* Jadual Pergerakan */
 .mr{display:grid;grid-template-columns:minmax(200px,1.5fr) 160px 150px minmax(0,1.5fr) auto;gap:10px;align-items:center;padding:10px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
 .mr.me{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft)}
-.mx-wrap{overflow:auto;max-height:68vh;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.mx-wrap{overflow:auto;max-height:max(360px,calc(100vh - 230px));border:1px solid var(--border);border-radius:12px;background:var(--surface);cursor:grab}
+.mx-wrap.drag{cursor:grabbing;user-select:none}
+.mx-wrap::-webkit-scrollbar{height:12px;width:10px}.mx-wrap::-webkit-scrollbar-thumb{background:#c3cad6;border-radius:8px;border:2px solid var(--surface)}
+.mx-top{overflow-x:auto;overflow-y:hidden;height:14px;margin-bottom:4px;position:sticky;top:0;z-index:8;background:var(--surface-2);border-radius:8px}
+.mx-top div{height:1px}
+.mx-top::-webkit-scrollbar{height:12px}.mx-top::-webkit-scrollbar-thumb{background:#c3cad6;border-radius:8px}
+.mx-nav{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:11.5px;color:var(--txt-3)}
 .mx{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%}
 .mx th,.mx td{border-right:1px solid var(--border);border-bottom:1px solid var(--border);padding:7px;vertical-align:top;font-size:12px}
-.mx thead th{position:sticky;top:0;z-index:5;background:var(--surface-2);font-weight:800;min-width:165px;text-align:center}
+.mx thead th{position:sticky;top:0;z-index:5;background:var(--surface-2);font-weight:800;text-align:center;font-size:11px;line-height:1.25}
+.mx thead tr.nm th.cw,.mx td.cw{width:122px;min-width:122px;max-width:122px;font-size:11px;overflow-wrap:anywhere;padding:5px}
 .mx th.dc0,.mx td.dc0{position:sticky;left:0;z-index:4;min-width:86px;max-width:110px;background:var(--surface-2);text-align:center;font-weight:800}
 .mx thead th.dc0{z-index:7}
 .mx tr.today td.dc0{background:var(--brand);color:#fff}
@@ -183,6 +190,11 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 .overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;z-index:200;padding:16px}
 .modal{width:100%;max-width:500px;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:22px;max-height:92vh;overflow-y:auto;position:relative;box-shadow:0 20px 50px rgba(0,0,0,.25)}
 .modal.modal-lg{max-width:640px}
+.imp-list{display:grid;gap:6px;max-height:50vh;overflow:auto;padding-right:4px}
+.imp-r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) auto;gap:8px;align-items:center;border:1px solid var(--border);border-radius:10px;padding:7px 10px}
+.imp-r .t b{display:block;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.imp-r .t small{font-size:11px;color:var(--txt-3)}
+.imp-r select{font-size:12px;padding:6px 8px;min-width:0}
+@media(max-width:600px){.imp-r{grid-template-columns:1fr}}
 .aks-grid{display:grid;gap:6px}
 .aks{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--border);border-radius:10px;padding:9px 11px;cursor:pointer;background:var(--surface)}
 .aks input{margin-top:3px;flex:none}.aks b{font-size:13px;display:block}.aks small{font-size:11.5px;color:var(--txt-3)}
@@ -394,9 +406,9 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 .tl-b.meet{background:color-mix(in srgb,var(--purple) 9%,var(--surface));border-color:color-mix(in srgb,var(--purple) 25%,var(--border));border-left-color:var(--purple)}
 .tl-b b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tl-b small{display:block;color:var(--txt-3);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tl-now{position:absolute;left:-6px;right:0;height:2px;background:var(--danger);z-index:3;pointer-events:none}
-.tl-now:before{content:'';position:absolute;left:-4px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--danger)}
-.tl-now span{position:absolute;right:0;top:-20px;font-size:10px;font-weight:800;color:#fff;background:var(--danger);padding:1px 7px;border-radius:999px}
+.tl-now{position:absolute;left:0;right:0;height:2px;background:var(--danger);z-index:3;pointer-events:none}
+.tl-now:before{content:'';position:absolute;left:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--danger)}
+.tl-now span{position:absolute;left:-58px;top:-9px;width:50px;text-align:center;font-size:10px;font-weight:800;color:#fff;background:var(--danger);padding:1px 0;border-radius:999px;z-index:4}
 .tl-past{position:absolute;left:0;right:0;top:0;background:repeating-linear-gradient(135deg,transparent 0 6px,rgba(148,163,184,.07) 6px 12px);pointer-events:none}
 .mini-k{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--surface-2);font-size:12.5px}
 /* Tugasan ikut cawangan */
@@ -661,6 +673,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
           <div class="controls">
             <input type="text" id="drSearch" placeholder="Cari nama, jawatan atau pengkhususan..." oninput="renderDirektori()">
             <select id="drCaw" onchange="renderDirektori()"></select>
+            <button type="button" class="btn auto hidden" id="btnImpFoto" onclick="openImportFoto()"><svg class="ic"><use href="#i-camera"/></svg>Import gambar dari Drive</button>
           </div>
           <div id="drList"></div>
         </div>
@@ -730,7 +743,9 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
             <button type="button" class="btn auto" id="btnPlnMe" onclick="togglePlnMe()"><svg class="ic"><use href="#i-user"/></svg>Diri Sendiri Sahaja</button>
             <span id="agTools" style="display:flex;gap:6px"><button type="button" class="btn btn-sm" onclick="agAll(true)">Buka semua</button><button type="button" class="btn btn-sm" onclick="agAll(false)">Tutup semua</button></span>
           </div>
-          <div class="mx-wrap" id="mxWrap"><table class="mx" id="mxTable"></table></div>
+          <div id="mxBox"><div class="mx-nav"><button type="button" class="btn btn-sm btn-ico" onclick="mxGeser(-1)" title="Ke kiri"><svg class="ic" style="transform:rotate(90deg)"><use href="#i-chev"/></svg></button><button type="button" class="btn btn-sm btn-ico" onclick="mxGeser(1)" title="Ke kanan"><svg class="ic" style="transform:rotate(-90deg)"><use href="#i-chev"/></svg></button><span>Seret jadual atau guna bar di atas untuk tatal ke kiri/kanan</span></div>
+          <div class="mx-top" id="mxTop"><div></div></div>
+          <div class="mx-wrap" id="mxWrap"><table class="mx" id="mxTable"></table></div></div>
           <div class="ag hidden" id="agWrap"></div>
         </div>
       </section>
@@ -839,6 +854,15 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
   <button type="button" class="close-x" onclick="closeModal('drModal')"><svg class="ic"><use href="#i-x"/></svg></button>
   <div id="drBody"></div>
   <input type="file" id="drFoto" accept="image/*" class="hidden" onchange="pilihFoto(this)">
+</div></div>
+
+<div class="overlay hidden" id="impModal"><div class="modal modal-lg">
+  <button type="button" class="close-x" onclick="closeModal('impModal')"><svg class="ic"><use href="#i-x"/></svg></button>
+  <h3>Import Gambar dari Google Drive</h3>
+  <p class="muted" style="font-size:12px;margin:-6px 0 12px">Gambar dipadankan ikut nama pegawai pada nama fail (atau nama folder pegawai), bukan nama folder cawangan. Semak padanan dan ubah jika perlu.</p>
+  <div class="field"><label>Pautan folder Google Drive</label><div style="display:flex;gap:8px"><input type="text" id="impUrl" placeholder="https://drive.google.com/drive/folders/..."><button type="button" class="btn" id="btnImpImbas" onclick="imbasFoto()">Imbas</button></div></div>
+  <div id="impHasil"></div>
+  <div class="macts"><button type="button" class="btn" onclick="closeModal('impModal')">Tutup</button><button type="button" class="btn btn-primary hidden" id="btnImpGo" onclick="importFoto()">Import gambar</button></div>
 </div></div>
 
 <!-- MODAL: PAUTAN -->
@@ -1546,8 +1570,9 @@ const agOpen = new Set(); let agKey = '';
 function setMonthMode(m, senyap) {
   monthMode = m; localStorage.setItem('enghub_plnmode', m);
   $('segAg').classList.toggle('active', m === 'agenda'); $('segMx').classList.toggle('active', m === 'matrix');
-  $('mxWrap').classList.toggle('hidden', m !== 'matrix'); $('agWrap').classList.toggle('hidden', m !== 'agenda'); $('agTools').classList.toggle('hidden', m !== 'agenda');
+  $('mxBox').classList.toggle('hidden', m !== 'matrix'); $('agWrap').classList.toggle('hidden', m !== 'agenda'); $('agTools').classList.toggle('hidden', m !== 'agenda');
   if (!senyap) { renderMonthly(); const td = todayStr(); if (td.slice(0, 7) === viewY + '-' + pad(viewM + 1)) scrollKeTarikh(td, false); }
+  setTimeout(mxSyncBar, 60);
 }
 function toggleAg(ds) { const el = $('ag-' + ds); if (!el) return; const o = el.classList.toggle('open'); if (o) agOpen.add(ds); else agOpen.delete(ds); el.querySelector('.ag-dh').setAttribute('aria-expanded', o); }
 function agAll(o) { document.querySelectorAll('#agWrap .ag-d').forEach(el => { const ds = el.id.slice(3); el.classList.toggle('open', o); if (o) agOpen.add(ds); else agOpen.delete(ds); el.querySelector('.ag-dh').setAttribute('aria-expanded', o); }); }
@@ -1722,7 +1747,7 @@ function renderJadualHariIni() {
     h += '<button type="button" class="tl-b ' + (e.type === 'meet' ? 'meet' : '') + '" data-t="' + e.type + '" data-id="' + esc(e.id) + '" onclick="klikJadual(this)" style="top:' + ((s - TL_S) * px + 1) + 'px;height:' + Math.max((en - s) * px - 2, 30) + 'px;left:calc(' + (e.lane * 100 / n) + '% + 4px);width:calc(' + (100 / n) + '% - 8px)"><b>' + esc(e.title) + '</b><small>' + esc(labelR(e.r)) + (e.lokasi ? ' · ' + esc(e.lokasi) : '') + '</small></button>';
   });
   h += '<div class="tl-now hidden" id="nowLine"><span id="nowLbl"></span></div>';
-  $('tlHost').innerHTML = '<div class="tl" id="tl" data-px="' + px + '" style="height:' + ((TL_E - TL_S) * px) + 'px;margin:10px 0 6px">' + h + '</div>' +
+  $('tlHost').innerHTML = '<div class="tl" id="tl" data-px="' + px + '" style="height:' + ((TL_E - TL_S) * px) + 'px;margin:12px 4px 8px 60px">' + h + '</div>' +
     (!items.length ? '<p class="muted" style="font-size:12px;text-align:center;margin-top:6px">Tiada jadual hari ini. Tekan Tambah Planner untuk masukkan jadual.</p>' : '');
   updateNowLine();
 }
@@ -1821,6 +1846,7 @@ function drKad(p) {
 }
 function renderDirektori() {
   if (!DATA || !$('drList')) return;
+  if ($('btnImpFoto')) $('btnImpFoto').classList.toggle('hidden', !ada('direktori'));
   if (DR_MODE === 'org') return renderOrg();
   if (DR_MODE === 'fn') return renderFungsi();
   const peg = DATA.pegawai, q = ($('drSearch').value || '').toLowerCase().trim(), cf = $('drCaw').value || 'Semua';
@@ -1856,27 +1882,92 @@ function openDr(nama) {
     (nama !== CURRENT_USER.nama ? '<button type="button" class="btn btn-primary" data-n="' + esc(nama) + '" onclick="closeModal(\'drModal\');openTaskModal(this.dataset.n)">+ Tugaskan</button>' : '') + '</div>';
   showModal('drModal');
 }
-function pilihFoto(inp) {
-  const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
-  if (!/^image\//.test(f.type)) return alert('Sila pilih fail gambar.');
-  const rd = new FileReader();
-  rd.onload = () => {
+// Potong gambar jadi segi empat 240px JPEG (<=44 KB) untuk avatar
+function potongFoto(src) {
+  return new Promise((res, rej) => {
     const img = new Image();
     img.onload = () => {
       const S = 240, cv = document.createElement('canvas'); cv.width = cv.height = S;
       const s = Math.min(img.width, img.height), cx = cv.getContext('2d');
       cx.fillStyle = '#fff'; cx.fillRect(0, 0, S, S);
-      cx.drawImage(img, (img.width - s) / 2, (img.height - s) * 0.4, s, s, 0, 0, S, S);
+      cx.drawImage(img, (img.width - s) / 2, (img.height - s) * 0.25, s, s, 0, 0, S, S);
       let q = .86, url = cv.toDataURL('image/jpeg', q);
       while (url.length > 44000 && q > .4) { q -= .08; url = cv.toDataURL('image/jpeg', q); }
+      res(url);
+    };
+    img.onerror = rej; img.src = src;
+  });
+}
+// Import gambar dari folder Google Drive, dipadankan ikut NAMA pegawai (bukan nama folder cawangan)
+let IMP = null;
+const IMP_UMUM = ['mohd', 'mohamad', 'mohammad', 'mohmmad', 'muhammad', 'muhamad', 'mohamed', 'muhd', 'nur', 'nurul', 'siti', 'abd', 'abdul', 'ts', 'ir', 'dr', 'bin', 'binti', 'bt', 'b', 'al', 'ap', 'a', 'l', 'p'];
+const impTok = t => String(t || '').toLowerCase().replace(/\.(png|jpe?g|heic|webp|gif)$/i, '').replace(/[^a-z@ ]+/g, ' ').replace(/@/g, ' ').split(/\s+/).filter(x => x.length > 1);
+function impJarak(a, b) { if (Math.abs(a.length - b.length) > 1) return 2; let i = 0; while (i < a.length && a[i] === b[i]) i++; const ra = a.slice(i + 1), rb = b.slice(i + 1); return ra === rb || a.slice(i) === rb || a.slice(i + 1) === b.slice(i) ? 1 : 2; }
+function impSkor(fileTok, nama) {
+  const nt = impTok(nama); let sk = 0, khas = 0;
+  fileTok.forEach(t => { if (nt.some(n => n === t || (t.length >= 5 && impJarak(t, n) <= 1))) { const u = IMP_UMUM.indexOf(t) > -1; sk += u ? 0.3 : 1; if (!u) khas++; } });
+  return khas ? sk : 0;
+}
+function impPadan(f) {
+  const tok = impTok(f.nama); let best = null, b2 = 0;
+  DATA.pegawai.forEach(p => { const sk = impSkor(tok, p.nama); if (!best || sk > best.sk) { b2 = best ? best.sk : 0; best = { nama: p.nama, sk: sk }; } else if (sk > b2) b2 = sk; });
+  if (best && best.sk >= 1 && best.sk > b2) return best.nama;
+  // cuba nama folder terdekat (cth. "1. NOR FADZILAHWATI BINTI ALI"), bukan folder cawangan
+  const fd = (f.folder || '').split(' / ').pop(); if (!fd) return '';
+  const ft = impTok(fd); let bb = null, bb2 = 0;
+  DATA.pegawai.forEach(p => { const sk = impSkor(ft, p.nama); if (!bb || sk > bb.sk) { bb2 = bb ? bb.sk : 0; bb = { nama: p.nama, sk: sk }; } else if (sk > bb2) bb2 = sk; });
+  return bb && bb.sk >= 2 && bb.sk > bb2 ? bb.nama : '';
+}
+function openImportFoto() {
+  $('impUrl').value = localStorage.getItem('enghub_imp_folder') || ''; $('impHasil').innerHTML = ''; $('btnImpGo').classList.add('hidden');
+  showModal('impModal');
+}
+function imbasFoto() {
+  const u = $('impUrl').value.trim(); if (!u) return alert('Tampal pautan folder Google Drive.');
+  try { localStorage.setItem('enghub_imp_folder', u); } catch (e) {}
+  $('impHasil').innerHTML = '<div class="empty">Mengimbas folder...</div>';
+  gs('senaraiGambarDrive', [tok(), u], r => {
+    const guna = {};
+    IMP = r.fail.map(f => { const n = impPadan(f); const dup = n && guna[n]; if (n) guna[n] = 1; return Object.assign(f, { padan: dup ? '' : n }); });
+    const opt = sel => '<option value="">- jangan import -</option>' + DATA.pegawai.map(p => '<option value="' + esc(p.nama) + '"' + (p.nama === sel ? ' selected' : '') + '>' + esc(p.nama) + (r.ada.indexOf(p.nama) > -1 ? ' (ada gambar)' : '') + '</option>').join('');
+    const nP = IMP.filter(f => f.padan).length;
+    $('impHasil').innerHTML = '<p class="muted" style="font-size:12.5px;margin:4px 0 10px">Folder <b>' + esc(r.folder) + '</b>: ' + IMP.length + ' gambar, ' + nP + ' dipadankan dengan nama pegawai. Semak padanan sebelum import.</p>' +
+      (IMP.length ? '<div class="imp-list">' + IMP.map((f, i) => '<div class="imp-r"><div class="t"><b>' + esc(f.nama) + '</b><small>' + esc(f.folder || '-') + '</small></div><select data-i="' + i + '">' + opt(f.padan) + '</select><span class="badge b-muted" id="impSt' + i + '"></span></div>').join('') + '</div>' : '<div class="empty">Tiada fail gambar dalam folder ini.</div>');
+    $('btnImpGo').classList.toggle('hidden', !IMP.length);
+  }, $('btnImpImbas'));
+}
+async function importFoto() {
+  const sel = Array.from(document.querySelectorAll('#impHasil select')).map(x => ({ i: +x.dataset.i, nama: x.value })).filter(x => x.nama);
+  if (!sel.length) return alert('Tiada gambar dipilih untuk diimport.');
+  const dua = sel.map(x => x.nama).filter((n, i, a) => a.indexOf(n) !== i); if (dua.length) return alert('Seorang pegawai dipilih untuk lebih daripada satu gambar: ' + dua[0]);
+  if (!confirm('Import ' + sel.length + ' gambar ke Direktori? Gambar sedia ada pegawai berkenaan akan diganti.')) return;
+  const run = (fn, args) => new Promise((ok, no) => google.script.run.withSuccessHandler(r => r && r.success ? ok(r) : no((r && r.message) || 'Gagal')).withFailureHandler(e => no(e.message || e))[fn](...args));
+  $('btnImpGo').disabled = true; let jadi = 0;
+  for (const x of sel) {
+    const st = $('impSt' + x.i); st.className = 'badge b-info'; st.textContent = 'Memproses...';
+    try {
+      const r = await run('ambilGambarDrive', [tok(), IMP[x.i].id]);
+      const url = await potongFoto(r.data);
+      await run('uploadFotoPegawai', [tok(), x.nama, url]);
+      FOTO[x.nama] = url; jadi++; st.className = 'badge b-ok'; st.textContent = 'Siap';
+    } catch (e) { st.className = 'badge b-danger'; st.textContent = String(e).slice(0, 40); }
+  }
+  try { localStorage.setItem('enghub_foto', JSON.stringify(FOTO)); } catch (e) {}
+  $('btnImpGo').disabled = false; setUserAvatar(); renderDirektori(); renderTasks();
+  showToast(jadi + ' gambar diimport ke Direktori');
+}
+function pilihFoto(inp) {
+  const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+  if (!/^image\//.test(f.type)) return alert('Sila pilih fail gambar.');
+  const rd = new FileReader();
+  rd.onload = () => {
+    potongFoto(rd.result).then(url => {
       const n = DR_NAMA;
       gs('uploadFotoPegawai', [tok(), n, url], () => {
         FOTO[n] = url; try { localStorage.setItem('enghub_foto', JSON.stringify(FOTO)); } catch (e) {}
         setUserAvatar(); renderDirektori(); renderTasks(); openDr(n); showToast('Gambar dikemas kini');
       }, $('btnFoto'));
-    };
-    img.onerror = () => alert('Gambar tidak dapat dibaca.');
-    img.src = rd.result;
+    }).catch(() => alert('Gambar tidak dapat dibaca.'));
   };
   rd.readAsDataURL(f);
 }
@@ -1987,7 +2078,26 @@ function renderMonthly() {
       offs.map(o => '<td class="' + cawCls(o.cawangan) + '">' + entriPegawai(o.nama, ds).join('') + '</td>').join('') + '</tr>';
   }
   $('mxTable').innerHTML = h + '</tbody>';
+  setTimeout(mxSyncBar, 60);
 }
+// Bar tatal mendatar di atas jadual + seret untuk tatal, supaya tidak perlu turun ke bawah jadual
+function mxSyncBar() { const w = $('mxWrap'), t = $('mxTop'); if (!w || !t) return; t.firstChild.style.width = w.scrollWidth + 'px'; t.style.display = w.scrollWidth > w.clientWidth + 2 ? '' : 'none'; t.scrollLeft = w.scrollLeft; }
+function mxGeser(d) { const w = $('mxWrap'); if (w) w.scrollBy({ left: d * Math.max(240, w.clientWidth * 0.6), behavior: 'smooth' }); }
+(function () {
+  let sy = false;
+  const init = () => {
+    const w = $('mxWrap'), t = $('mxTop'); if (!w || !t) return;
+    w.addEventListener('scroll', () => { if (sy) { sy = false; return; } sy = true; t.scrollLeft = w.scrollLeft; });
+    t.addEventListener('scroll', () => { if (sy) { sy = false; return; } sy = true; w.scrollLeft = t.scrollLeft; });
+    window.addEventListener('resize', mxSyncBar);
+    let x0 = 0, y0 = 0, l0 = 0, tp0 = 0, on = false, moved = false;
+    w.addEventListener('mousedown', e => { if (e.button !== 0 || e.target.closest('button,a,input,select')) return; on = true; moved = false; x0 = e.clientX; y0 = e.clientY; l0 = w.scrollLeft; tp0 = w.scrollTop; });
+    window.addEventListener('mousemove', e => { if (!on) return; const dx = e.clientX - x0, dy = e.clientY - y0; if (!moved && Math.abs(dx) + Math.abs(dy) < 5) return; moved = true; w.classList.add('drag'); w.scrollLeft = l0 - dx; w.scrollTop = tp0 - dy; e.preventDefault(); });
+    window.addEventListener('mouseup', () => { if (!on) return; on = false; w.classList.remove('drag'); if (moved) { const stop = ev => { ev.stopPropagation(); ev.preventDefault(); }; w.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => w.removeEventListener('click', stop, true), 50); } });
+    setInterval(() => { if (!w.offsetParent) return; const t2 = $('mxTop'); if (t2 && Math.abs(t2.firstChild.offsetWidth - w.scrollWidth) > 2) mxSyncBar(); }, 1000);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
 function renderAgenda(offs, days, td, mk, hol) {
   const isCur = td.slice(0, 7) === mk;
   if (agKey !== mk) { agKey = mk; agOpen.clear(); if (isCur) { agOpen.add(td); const e = new Date(); e.setDate(e.getDate() + 1); agOpen.add(e.getFullYear() + '-' + pad(e.getMonth() + 1) + '-' + pad(e.getDate())); } }
