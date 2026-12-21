@@ -217,10 +217,15 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 .paper .pn b{display:block}
 .paper .tt{font-weight:700;text-transform:uppercase;text-align:justify;margin:0 0 14px}
 .paper .tt2{font-weight:700;margin:-4px 0 14px}
-.paper .np{margin-bottom:14px;text-align:justify}.paper .np span{display:inline-block;width:38px}
+.paper .np{margin-bottom:14px;text-align:justify;white-space:pre-line}.paper .bk{margin:0 0 14px 72px;white-space:pre-wrap;tab-size:8}.paper .np span{display:inline-block;width:38px}
 .paper .p1{margin-bottom:14px;text-align:justify;white-space:pre-wrap}
 .paper .ft{margin-top:auto;padding-top:22px;text-align:center}.paper .ft hr{border:0;border-top:1px solid #111;margin:0 0 4px}
 .paper .ft b{display:block;color:#1F3864;font-size:14px}.paper .ft small{color:#2E75B6;font-weight:700;font-size:8.5px}
+.paper .mh{text-align:center;margin-bottom:10px}.paper .mh img{max-height:70px;display:block;margin:0 auto}.paper .mh small{display:block;font-size:6.5px;font-weight:700;line-height:1.3;margin-bottom:12px}
+.paper .mh b{display:block;font-size:12.5px;line-height:1.35}.paper .mh h4{font-size:24px;letter-spacing:2px;margin:6px 0 0;font-weight:800}
+.paper .mtb{width:100%;border-collapse:collapse;font-size:11.5px}.paper .mtb td{border:1px solid #111;padding:3px 5px;vertical-align:middle}
+.paper .mtb td:nth-child(2),.paper .mtb td:nth-child(5){border-left:0;padding:3px 2px}.paper .mtb td:nth-child(1),.paper .mtb td:nth-child(4){border-right:0;white-space:nowrap}
+.paper .mtb td:nth-child(3){border-right:1px solid #111}.paper .mtb .mp{font-weight:700;text-transform:uppercase;text-align:justify}
 .paper .ed{border-top:1px dashed #94a3b8;margin-top:22px;padding-top:14px}
 .paper .np div{white-space:pre-wrap}
 .paper .mm{font-weight:700;margin-top:10px}
@@ -961,21 +966,22 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
   <input type="hidden" id="skId">
   <div class="sk-mtab seg2"><button type="button" class="btn btn-sm on" id="skMtF" onclick="skMtab('form')">Borang</button><button type="button" class="btn btn-sm" id="skMtP" onclick="skMtab('prev')">Draf surat</button></div>
   <div class="sk-split m-form" id="skSplit"><div class="sk-form" id="skForm" oninput="lukisDrafSk()" onchange="lukisDrafSk()">
+  <div class="field"><label>Jenis</label><div class="seg2"><button type="button" class="btn btn-sm on" id="skJnS" onclick="skJenis('Surat')">Surat rasmi</button><button type="button" class="btn btn-sm" id="skJnM" onclick="skJenis('Memo')">Memo dalaman</button></div><input type="hidden" id="skJenisV" value="Surat"></div>
   <div class="row">
     <div class="field"><label>Ruj. Kami</label><input type="text" id="skRuj" placeholder="cth. JKNPP.BPKJ.600-1/2/3 ( )"></div>
     <div class="field"><label>Tarikh</label><input type="date" id="skTarikh"></div>
   </div>
   <div class="row">
-    <div class="field"><label>Penerima (nama / jawatan)</label><textarea id="skPenerima" rows="2" placeholder="Pengarah&#10;Hospital ...  (atau: SEPERTI SENARAI EDARAN)"></textarea></div>
-    <div class="field"><label>Alamat <span class="muted">(jika senarai edaran: senarai penerima, pisahkan dengan baris kosong)</span></label><textarea id="skAlamat" rows="2"></textarea></div>
+    <div class="field"><label id="skPenL">Penerima (nama / jawatan)</label><textarea id="skPenerima" rows="2" placeholder="Pengarah&#10;Hospital ...  (atau: SEPERTI SENARAI EDARAN)"></textarea></div>
+    <div class="field sk-surat"><label>Alamat <span class="muted">(jika senarai edaran: senarai penerima, pisahkan dengan baris kosong)</span></label><textarea id="skAlamat" rows="2"></textarea></div>
   </div>
   <div class="row">
-    <div class="field"><label>u.p. (pilihan)</label><input type="text" id="skUp"></div>
+    <div class="field sk-surat"><label>u.p. (pilihan)</label><input type="text" id="skUp"></div>
     <div class="field"><label>Panggilan</label><select id="skSalam"><option>Tuan/Puan,</option><option>Tuan,</option><option>Puan,</option><option>YBhg. Dato',</option><option>YBhg. Datuk,</option><option>YBrs. Dr.,</option></select></div>
   </div>
   <div class="field"><label>Perkara <span class="muted">(guna " | " untuk baris tebal kedua, cth. No. Kontrak)</span></label><input type="text" id="skPerkara"></div>
   <div class="field"><label>Isi surat (pisahkan perenggan dengan satu baris kosong; "Dengan segala hormatnya…" ditambah sendiri, perenggan 2, 3… dinomborkan)</label><textarea id="skIsi" rows="8"></textarea></div>
-  <div class="field"><label>s.k. (satu baris setiap penerima salinan, pilihan)</label><textarea id="skSk" rows="2"></textarea></div>
+  <div class="field"><label id="skSkL">s.k. (satu baris setiap penerima salinan, pilihan)</label><textarea id="skSk" rows="2"></textarea></div>
   <div class="row">
     <div class="field"><label>Ditandatangani oleh (penyemak)</label><select id="skPenyemak"></select></div>
     <div class="field"><label>Lampiran (pilihan)</label><input type="file" id="skLampiran"><a id="skLampiranLink" class="muted hidden" target="_blank" style="font-size:12px"></a></div>
@@ -2685,7 +2691,7 @@ function renderSurat() {
       if (k.lampiranUrl) acts.push('<a class="btn btn-sm" target="_blank" href="' + esc(k.lampiranUrl) + '">Lampiran</a>');
       if (k.penyemak === me && k.status === 'Menunggu Semakan') acts.push('<button type="button" class="btn btn-sm btn-primary" onclick="openSemak(\'' + esc(k.id) + '\')">Semak</button>');
       if ((k.penyedia === me || isAdmin()) && k.status !== 'Diluluskan') acts.push('<button type="button" class="btn btn-sm btn-ico" title="Ubah" onclick="openKeluar(\'' + esc(k.id) + '\')">' + ic('edit') + '</button>');
-      return '<div class="item"><div class="item-l"><div class="item-t">' + esc(k.perkara) + ' ' + stBadge(k.status) + '</div>' +
+      return '<div class="item"><div class="item-l"><div class="item-t">' + (k.jenis === 'Memo' ? '<span class="badge" style="background:#ede9fe;color:#6d28d9">MEMO</span> ' : '') + esc(k.perkara) + ' ' + stBadge(k.status) + '</div>' +
         '<div class="item-s"><span>Kepada: ' + esc(String(k.penerima).split('\n')[0]) + '</span><span>Penyedia: ' + esc(shortName(k.penyedia)) + '</span>' + (k.penyemak ? '<span>Penyemak: ' + esc(shortName(k.penyemak)) + '</span>' : '') + (k.noRujukan ? '<span>' + esc(k.noRujukan) + '</span>' : '') + '</div>' +
         (k.ulasan ? '<div class="item-s" style="color:' + (k.status === 'Dikembalikan' ? 'var(--danger)' : 'var(--txt-2)') + '">Ulasan: ' + esc(k.ulasan) + '</div>' : '') + '</div>' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' + cawBadge(k.cawangan) + acts.join('') + '</div></div>';
@@ -2766,17 +2772,44 @@ function hijriBT(ds) {
   return BULAN_HIJRI[bl - 1] + ' ' + th + 'H';
 }
 // Sama seperti _perenggan_ di pelayan: perenggan pertama tanpa nombor, kemudian 2., 3., ...
-function perengganSurat(isi) {
-  const per = String(isi || '').split(/\n\s*\n/).map(x => x.trim().replace(/^\d{1,2}\.\s+/, '')).filter(Boolean);
-  if (per.length && /^sekian[\s,.]*terima kasih[.\s]*$/i.test(per[per.length - 1])) per.pop();
+function perengganSurat(isi, memo) {
+  const per = String(isi || '').replace(/\r/g, '').split(/\n[ \t]*\n/).filter(x => x.trim()).map(x => /^[ \t]/.test(x)
+    ? { blok: true, t: x.split('\n').map(l => l.trim().replace(/[ \t]{2,}:[ \t]*/, '\t: ')).join('\n') }
+    : { blok: false, t: x.trim().replace(/^\d{1,2}\.\s+/, '') });
+  if (per.length && /^sekian[\s,.]*(terima kasih)?[.\s]*$/i.test(per[per.length - 1].t)) per.pop();
   const kosong = !per.length;
-  if (kosong || !/^dengan (segala )?hormat/i.test(per[0])) per.unshift('Dengan segala hormatnya saya merujuk perkara di atas.');
-  const tutup = per.length > 2 && /^(kerjasama|segala kerjasama|perhatian|sebarang pertanyaan|jasa baik)/i.test(per[per.length - 1]);
-  return { kosong: kosong, p: per.map((t, i) => ({ n: i === 0 || (tutup && i === per.length - 1) ? 0 : i + 1, t: t })) };
+  if (kosong || per[0].blok || !/^dengan (segala )?hormat/i.test(per[0].t)) per.unshift({ blok: false, t: memo ? 'Dengan segala hormatnya, merujuk kepada perkara tersebut di atas.' : 'Dengan segala hormatnya saya merujuk perkara di atas.' });
+  const akhir = per[per.length - 1], tutup = per.length > 2 && !akhir.blok && /^(kerjasama|segala kerjasama|perhatian|sebarang pertanyaan|jasa baik)/i.test(akhir.t);
+  let n = 1;
+  return { kosong: kosong, p: per.map((x, i) => ({ n: i === 0 || x.blok || (tutup && i === per.length - 1) ? 0 : ++n, t: x.t, blok: x.blok })) };
 }
 function kepalaKolum(teks) { const a = String(teks || '').split('\n'), i = a.findIndex(l => l.trim() === '||'); return i < 0 ? [a, []] : [a.slice(0, i), a.slice(i + 1)]; }
+function lukisMemo(k, o) {
+  const T = SURAT && SURAT.tetapan || {}, kos = t => '<span class="kosong">' + t + '</span>';
+  const kpd = String(k.penerima || '').split('\n').map(x => x.trim()).filter(Boolean);
+  const kepada = kpd.length > 1 ? kpd.map((x, i) => esc(/^\d+\)/.test(x) ? x : (i + 1) + ') ' + x)).join('<br>') : (kpd[0] ? esc(kpd[0]) : kos('Nama penerima'));
+  const sk = String(k.sk || '').split('\n').map(x => x.trim()).filter(Boolean).map(esc).join('<br>');
+  const pk = String(k.perkara || '').split(/\s\|\s/).map(x => x.trim()).filter(Boolean).map(esc).join('<br>');
+  let h = '<div class="mh">' + (T.lakaranLogo ? '<img src="' + esc(T.lakaranLogo) + '" alt="">' : '') + '<small>KEMENTERIAN KESIHATAN MALAYSIA<br>JABATAN KESIHATAN NEGERI PULAU PINANG</small><b>JABATAN KESIHATAN NEGERI PULAU PINANG<br>BAHAGIAN PERKHIDMATAN KEJURUTERAAN</b><h4>M E M O</h4></div>';
+  h += '<table class="mtb"><tr><td>Kepada</td><td>:</td><td>' + kepada + '</td><td>Tarikh</td><td>:</td><td>' + esc(tarikhPenuhMy(k.tarikh)) + '</td></tr>' +
+    '<tr><td>Daripada</td><td>:</td><td>' + (k.penyemak ? esc(k.penyemak) : kos('Penandatangan')) + '</td><td>Salinan Kepada</td><td>:</td><td>' + sk + '</td></tr>' +
+    '<tr><td>Ruj. Kami</td><td>:</td><td colspan="4">' + esc(k.noRujukan || '') + '</td></tr>' +
+    '<tr><td><b>Perkara</b></td><td><b>:</b></td><td colspan="4" class="mp">' + (pk || kos('PERKARA MEMO')) + '</td></tr></table>';
+  h += '<div style="margin:14px 0">' + esc(k.salam || 'Tuan/Puan,') + '</div>';
+  const pr = perengganSurat(k.isi, true);
+  h += pr.p.map(x => x.blok ? '<div class="bk">' + esc(x.t) + '</div>' : x.n ? '<div class="np"><span>' + x.n + '.</span>' + esc(x.t) + '</div>' : '<div class="p1">' + esc(x.t) + '</div>').join('');
+  if (pr.kosong) h += '<div class="p1">' + kos('Isi memo dipaparkan di sini. Pisahkan perenggan dengan satu baris kosong.') + '</div>';
+  h += '<div style="margin-bottom:14px">Sekian.</div><div style="font-weight:700;margin-bottom:14px">“BERKHIDMAT UNTUK NEGARA”</div><div>Saya yang menjalankan amanah,</div>';
+  h += '<div class="sig">' + (o.ttd ? '<img class="t" src="' + esc(o.ttd) + '" alt="">' + (o.cop ? '<img class="c" src="' + esc(o.cop) + '" alt="">' : '') : '<span class="ph">' + (o.lulus ? 'Tandatangan' : 'Tandatangan & cop dimasukkan selepas diluluskan') + '</span>') + '</div>';
+  const p = ((SURAT && SURAT.penyemak) || []).find(x => x.nama === k.penyemak);
+  h += '<div style="font-weight:700">(' + esc(String(k.penyemak || 'NAMA PENANDATANGAN').toUpperCase()) + ')</div>';
+  if (p && p.tel) h += '<div style="font-size:10.5px">☎ ' + esc(p.tel) + '</div>';
+  if (p && p.email) h += '<div style="font-size:10.5px">✉ ' + esc(p.email) + '</div>';
+  return h;
+}
 function lukisSurat(k, o) {
   o = o || {};
+  if (k.jenis === 'Memo') return lukisMemo(k, o);
   const T = SURAT && SURAT.tetapan || {}, kos = t => '<span class="kosong">' + t + '</span>';
   const [kiri, kanan] = kepalaKolum(T.kepala);
   let h = '<div class="kep"><div>' + (T.lakaranLogo ? '<img src="' + esc(T.lakaranLogo) + '" alt="">' : '') + '</div><div class="kl">' + kiri.map((l, i) => '<div class="' + (i < 2 ? 'b' : '') + '">' + esc(l) + '</div>').join('') + '</div><div class="kr">' + kanan.map(l => '<div>' + esc(l) + '</div>').join('') + '</div></div>';
@@ -2789,7 +2822,7 @@ function lukisSurat(k, o) {
   const pk = String(k.perkara || '').split(/\n|\s\|\s/).map(x => x.trim()).filter(Boolean);
   h += pk.length ? pk.map((l, i) => '<div class="' + (i ? 'tt2' : 'tt') + '">' + esc(l) + '</div>').join('') : '<div class="tt">' + kos('PERKARA SURAT') + '</div>';
   const pr = perengganSurat(k.isi);
-  h += pr.p.map(x => x.n ? '<div class="np"><span>' + x.n + '.</span>' + esc(x.t) + '</div>' : '<div class="p1">' + esc(x.t) + '</div>').join('');
+  h += pr.p.map(x => x.blok ? '<div class="bk">' + esc(x.t) + '</div>' : x.n ? '<div class="np"><span>' + x.n + '.</span>' + esc(x.t) + '</div>' : '<div class="p1">' + esc(x.t) + '</div>').join('');
   if (pr.kosong) h += '<div class="p1">' + kos('Isi surat dipaparkan di sini. Pisahkan perenggan dengan satu baris kosong; perenggan 2, 3 dan seterusnya dinomborkan secara automatik.') + '</div>';
   h += '<div style="margin-bottom:14px">Sekian, terima kasih.</div><div class="mm">“MALAYSIA MADANI”</div><div style="font-weight:700;margin-bottom:14px">“BERKHIDMAT UNTUK NEGARA”</div><div>Saya yang menjalankan amanah,</div>';
   h += '<div class="sig">' + (o.ttd ? '<img class="t" src="' + esc(o.ttd) + '" alt="">' + (o.cop ? '<img class="c" src="' + esc(o.cop) + '" alt="">' : '') : '<span class="ph">' + (o.lulus ? 'Tandatangan' : 'Tandatangan & cop dimasukkan selepas diluluskan') + '</span>') + '</div>';
@@ -2807,8 +2840,17 @@ function lukisSurat(k, o) {
   h += '<div class="ft"><hr><b>Kami Sedia Membantu</b><small>Penyayang . Profesionalisme . Kerja Berpasukan</small></div>';
   return h;
 }
+function skJenis(j, senyap) {
+  const m = j === 'Memo'; $('skJenisV').value = m ? 'Memo' : 'Surat';
+  $('skJnS').classList.toggle('on', !m); $('skJnM').classList.toggle('on', m);
+  document.querySelectorAll('#skForm .sk-surat').forEach(e => e.classList.toggle('hidden', m));
+  $('skPenL').textContent = m ? 'Kepada (satu nama setiap baris; dinomborkan sendiri)' : 'Penerima (nama / jawatan)';
+  $('skSkL').textContent = m ? 'Salinan kepada (satu baris setiap penerima, pilihan)' : 's.k. (satu baris setiap penerima salinan, pilihan)';
+  if (!$('skId').value && !senyap) $('skTitle').textContent = m ? 'Memo Baharu' : 'Surat Keluar Baharu';
+  if (!senyap) lukisDrafSk();
+}
 function drafSkSemasa() {
-  return { noRujukan: $('skRuj').value.trim(), tarikh: $('skTarikh').value, penerima: $('skPenerima').value, alamat: $('skAlamat').value, up: $('skUp').value.trim(),
+  return { jenis: $('skJenisV').value, noRujukan: $('skRuj').value.trim(), tarikh: $('skTarikh').value, penerima: $('skPenerima').value, alamat: $('skAlamat').value, up: $('skUp').value.trim(),
     salam: $('skSalam').value, perkara: $('skPerkara').value.trim(), isi: $('skIsi').value, sk: $('skSk').value, penyemak: $('skPenyemak').value };
 }
 let _skT = 0;
@@ -2830,11 +2872,11 @@ function openKeluar(id) {
   $('skLampiranLink').classList.toggle('hidden', !(k && k.lampiranUrl)); if (k && k.lampiranUrl) { $('skLampiranLink').href = k.lampiranUrl; $('skLampiranLink').textContent = 'Lampiran sedia ada'; }
   $('btnDelSk').classList.toggle('hidden', !k);
   if (SURAT_SEG !== 'keluar') suratSeg('keluar');
-  skMtab('form'); $('skPaper').innerHTML = lukisSurat(drafSkSemasa());
+  skJenis(k ? k.jenis : 'Surat', true); skMtab('form'); $('skPaper').innerHTML = lukisSurat(drafSkSemasa());
   showModal('keluarModal');
 }
 function submitKeluar(hantar) {
-  const d = { id: $('skId').value, noRujukan: $('skRuj').value.trim(), tarikh: $('skTarikh').value, penerima: $('skPenerima').value.trim(), alamat: $('skAlamat').value.trim(), up: $('skUp').value.trim(),
+  const d = { id: $('skId').value, jenis: $('skJenisV').value, noRujukan: $('skRuj').value.trim(), tarikh: $('skTarikh').value, penerima: $('skPenerima').value.trim(), alamat: $('skAlamat').value.trim(), up: $('skUp').value.trim(),
     salam: $('skSalam').value, perkara: $('skPerkara').value.trim(), isi: $('skIsi').value.trim(), sk: $('skSk').value.trim(), penyemak: $('skPenyemak').value };
   if (!d.penerima || !d.perkara) return alert('Isi penerima dan perkara.');
   if (hantar && !d.penyemak) return alert('Pilih penyemak (Ketua Cawangan atau Ketua Jurutera).');
