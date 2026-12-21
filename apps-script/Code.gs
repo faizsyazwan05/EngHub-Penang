@@ -155,11 +155,14 @@ function _perananRank_(p) {
 }
 // Dalam gred yang sama: pegawai tetap dahulu, kemudian kontrak/MySTEP/Protégé.
 const _kontrakRank_ = p => /mystep|prot[eé]g[eé]|contract|kontrak/i.test(String(p.jawatan || '')) ? 1 : 0;
+// Susunan kekananan (pilihan, ditetapkan admin): nombor kecil di atas dalam gred yang sama.
+const _kanan_ = p => { const n = parseInt(p.kekananan, 10); return isNaN(n) ? 999 : n; };
 function _susunPegawai_(a, b) {
   return _cawIdx_(a.cawangan) - _cawIdx_(b.cawangan) ||
     _perananRank_(b) - _perananRank_(a) ||
     _gredRank_(b.gred) - _gredRank_(a.gred) ||
     _kontrakRank_(a) - _kontrakRank_(b) ||
+    _kanan_(a) - _kanan_(b) ||
     a.nama.localeCompare(b.nama);
 }
 function _isAdmin_(role) {
@@ -313,6 +316,7 @@ function _mapPegawai_(p) {
     catatanPergerakan: p.catatanpergerakan || p.catatan || '',
     tarikhStatus: _nd_(p.tarikhstatus || ''),
     email: String(p.email || p.emel || '').trim(),
+    kekananan: String(p.kekananan || '').trim(),
     peranan: String(p.peranan || p.jawatan || 'Pegawai').trim()
   };
 }
@@ -1199,13 +1203,14 @@ function savePegawai(token, d) {
     if (emel && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emel)) return { success: false, message: 'Format e-mel tidak sah.' };
     const caw = _normCaw_(d.cawangan); if (!caw) return { success: false, message: 'Pilih cawangan.' };
     const sh = _sheet_(SHEETS.PEGAWAI);
-    _ensureHeaders_(sh, ['ID', 'Nama', 'Jawatan', 'Cawangan', 'Pengkhususan', 'Gred', 'Tel', 'Email', 'Kata Laluan', 'Peranan', 'Akses']);
+    _ensureHeaders_(sh, ['ID', 'Nama', 'Jawatan', 'Cawangan', 'Pengkhususan', 'Gred', 'Tel', 'Email', 'Kata Laluan', 'Peranan', 'Akses', 'Kekananan']);
     const rows = _table_(sh).rows;
     const lain = rows.filter(p => String(p.id) !== String(d.id || ''));
     if (lain.some(p => _validNama_(p.nama || p.name).toLowerCase() === nama.toLowerCase())) return { success: false, message: 'Nama ini sudah ada dalam senarai pegawai.' };
     if (emel && lain.some(p => String(p.email || p.emel || '').trim().toLowerCase() === emel)) return { success: false, message: 'E-mel ini sudah digunakan oleh pegawai lain.' };
     const rec = { nama: nama, jawatan: String(d.jawatan || '').trim(), gred: String(d.gred || '').trim().toUpperCase(), cawangan: caw,
       pengkhususan: String(d.pengkhususan || '').trim(), tel: _teks_(String(d.tel || '').trim()), email: emel, peranan: String(d.peranan || 'Pegawai').trim(),
+      kekananan: /^\d{1,3}$/.test(String(d.kekananan || '').trim()) ? String(d.kekananan).trim() : '',
       akses: (Array.isArray(d.akses) ? d.akses : []).filter(k => AKSES_KUNCI.indexOf(k) > -1).join(',') };
     if (d.id) {
       const row = _findRow_(sh, d.id); if (row < 0) return { success: false, message: 'Pegawai tidak dijumpai.' };
