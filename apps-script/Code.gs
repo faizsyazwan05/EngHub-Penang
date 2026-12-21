@@ -1604,22 +1604,25 @@ function _binaMemo_(k, docId, lulus) {
   const kpd = String(k.penerima || '').split('\n').map(x => x.trim()).filter(Boolean);
   const kepada = kpd.length > 1 ? kpd.map((x, i) => /^\d+\)/.test(x) ? x : (i + 1) + ') ' + x).join('\n') : (kpd[0] || ' ');
   const sk = String(k.sk || '').split('\n').map(x => x.trim()).filter(Boolean).join('\n') || ' ';
-  const t = b.appendTable([['Kepada', kepada, 'Tarikh', _tarikhPenuh_(k.tarikh) || ' '], ['Daripada', k.penyemak || ' ', 'Salinan Kepada', sk],
-    ['Ruj. Kami', k.noRujukan || ' ', ' ', ' '], ['Perkara', String(k.perkara || ' ').split(/\s\|\s/).join('\n').toUpperCase(), ' ', ' ']]);
-  t.setBorderWidth(0.75).setBorderColor('#000000');
-  const lebar = [70, 190, 70, 120];
-  for (let r = 0; r < 4; r++) {
-    const rw = t.getRow(r);
-    for (let c = 0; c < 4; c++) {
-      const cl = rw.getCell(c); cl.setWidth(lebar[c]).setPaddingTop(2).setPaddingBottom(2).setPaddingLeft(4).setPaddingRight(4).setVerticalAlignment(DocumentApp.VerticalAlignment.CENTER);
-      for (let n = 0; n < cl.getNumChildren(); n++) {
-        const pr = cl.getChild(n).asParagraph();
-        pr.setFontFamily('Arial').setFontSize(10.5).setBold(r === 3 && c > 0).setSpacingAfter(0).setLineSpacing(1).setForegroundColor('#000000');
-        if (r === 3 && c === 1) pr.setAlignment(AL.JUSTIFY);
+  // Dua jadual bertindan (Docs tidak menyokong gabung sel): 4 lajur untuk Kepada/Daripada, 2 lajur untuk Ruj/Perkara.
+  const gaya = (t, lebar, tebal) => {
+    t.setBorderWidth(0.75).setBorderColor('#000000');
+    for (let r = 0; r < t.getNumRows(); r++) {
+      const rw = t.getRow(r);
+      for (let c = 0; c < rw.getNumCells(); c++) {
+        const cl = rw.getCell(c); cl.setWidth(lebar[c]).setPaddingTop(2).setPaddingBottom(2).setPaddingLeft(4).setPaddingRight(4).setVerticalAlignment(DocumentApp.VerticalAlignment.CENTER);
+        for (let n = 0; n < cl.getNumChildren(); n++) {
+          const pr = cl.getChild(n).asParagraph();
+          pr.setFontFamily('Arial').setFontSize(10.5).setBold(!!tebal(r, c)).setSpacingAfter(0).setLineSpacing(1).setForegroundColor('#000000');
+          if (tebal(r, c) && c === 1) pr.setAlignment(AL.JUSTIFY);
+        }
       }
     }
-  }
-  for (const r of [3, 2]) { try { const rw = t.getRow(r); rw.getCell(3).merge(); rw.getCell(2).merge(); } catch (e) {} }
+  };
+  gaya(b.appendTable([['Kepada', kepada, 'Tarikh', _tarikhPenuh_(k.tarikh) || ' '], ['Daripada', k.penyemak || ' ', 'Salinan Kepada', sk]]), [70, 190, 70, 120], () => false);
+  const t2 = b.appendTable([['Ruj. Kami', k.noRujukan || ' '], ['Perkara', String(k.perkara || ' ').split(/\s\|\s/).join('\n').toUpperCase()]]);
+  gaya(t2, [70, 380], r => r === 1);
+  try { const antara = t2.getPreviousSibling(); if (antara && antara.getType() === DocumentApp.ElementType.PARAGRAPH && !antara.asParagraph().getText()) antara.asParagraph().setFontSize(1).setSpacingAfter(0).setSpacingBefore(0).setLineSpacing(0.5); } catch (e) {}
   P('');
   P(k.salam || 'Tuan/Puan,'); P('');
   _perenggan_(k.isi, true).forEach(x => { if (x.blok) P(x.t, { ind: 54 }); else P(x.n ? x.n + '.\t' + x.t : x.t, { al: AL.JUSTIFY }); P(''); });
@@ -1642,10 +1645,12 @@ function _binaMemo_(k, docId, lulus) {
   return doc.getId();
 }
 // Pecahan perenggan rasmi: [{n: nombor atau 0, t: teks}]
+// Baris blok berinden: "Label   : nilai" jadi "Label<tab>: nilai"; baris sambungan tanpa ":" dijajarkan selepas ": ".
+function _blokBaris_(x) { return x.split('\n').map((l, i) => { const t = l.trim(); return /[ \t]{2,}:|^\S+\s*:/.test(t) || i === 0 ? t.replace(/[ \t]{2,}:[ \t]*/, '\t: ') : '\t  ' + t; }).join('\n'); }
 function _perenggan_(isi, memo) {
   // Blok yang dimulakan dengan ruang/tab (cth. Tarikh/Masa/Tempat) dikekalkan sebagai blok berinden tanpa nombor.
   const per = String(isi || '').replace(/\r/g, '').split(/\n[ \t]*\n/).filter(x => x.trim()).map(x => /^[ \t]/.test(x)
-    ? { blok: true, t: x.split('\n').map(l => l.trim().replace(/[ \t]{2,}:[ \t]*/, '\t: ')).join('\n') }
+    ? { blok: true, t: _blokBaris_(x) }
     : { blok: false, t: x.trim().replace(/^\d{1,2}\.\s+/, '') });
   if (per.length && /^sekian[\s,.]*(terima kasih)?[.\s]*$/i.test(per[per.length - 1].t)) per.pop();
   if (!per.length || per[0].blok || !/^dengan (segala )?hormat/i.test(per[0].t)) per.unshift({ blok: false, t: memo ? 'Dengan segala hormatnya, merujuk kepada perkara tersebut di atas.' : 'Dengan segala hormatnya saya merujuk perkara di atas.' });

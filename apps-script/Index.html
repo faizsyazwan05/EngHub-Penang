@@ -2774,7 +2774,7 @@ function hijriBT(ds) {
 // Sama seperti _perenggan_ di pelayan: perenggan pertama tanpa nombor, kemudian 2., 3., ...
 function perengganSurat(isi, memo) {
   const per = String(isi || '').replace(/\r/g, '').split(/\n[ \t]*\n/).filter(x => x.trim()).map(x => /^[ \t]/.test(x)
-    ? { blok: true, t: x.split('\n').map(l => l.trim().replace(/[ \t]{2,}:[ \t]*/, '\t: ')).join('\n') }
+    ? { blok: true, t: x.split('\n').map((l, i) => { const t = l.trim(); return /[ \t]{2,}:|^\S+\s*:/.test(t) || i === 0 ? t.replace(/[ \t]{2,}:[ \t]*/, '\t: ') : '\t  ' + t; }).join('\n') }
     : { blok: false, t: x.trim().replace(/^\d{1,2}\.\s+/, '') });
   if (per.length && /^sekian[\s,.]*(terima kasih)?[.\s]*$/i.test(per[per.length - 1].t)) per.pop();
   const kosong = !per.length;
