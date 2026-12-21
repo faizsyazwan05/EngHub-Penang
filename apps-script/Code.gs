@@ -1321,7 +1321,31 @@ function deletePautan(token, id) {
 const SH_MASUK = 'Surat Masuk', SH_KELUAR = 'Surat Keluar', SH_TETAPAN = 'Tetapan Surat';
 const MASUK_HEADERS = ['ID', 'No Rujukan', 'Tarikh Surat', 'Tarikh Terima', 'Daripada', 'Perkara', 'Fail ID', 'Arahan KJ', 'Cawangan Tindakan', 'Pegawai Tindakan', 'Tarikh Akhir', 'Status', 'Maklum Balas', 'Didaftar Oleh', 'Dicipta', 'Dikemas Kini'];
 const KELUAR_HEADERS = ['ID', 'No Rujukan', 'Tarikh', 'Penerima', 'Alamat', 'UP', 'Salam', 'Perkara', 'Isi', 'SK', 'Cawangan', 'Penyedia', 'Penyemak', 'Status', 'Doc ID', 'PDF ID', 'Lampiran ID', 'Ulasan', 'Emel', 'Guna Cop', 'Dihantar', 'Disemak', 'Dicipta', 'Dikemas Kini'];
-const KEPALA_SURAT_LALAI = 'KEMENTERIAN KESIHATAN MALAYSIA\nJABATAN KESIHATAN NEGERI PULAU PINANG\nBAHAGIAN PERKHIDMATAN KEJURUTERAAN\nJalan Residensi, 10450 Georgetown, Pulau Pinang\nTel: 604-217 5100   Laman sesawang: jknpenang.moh.gov.my';
+// Kepala surat ikut format rasmi JKN Pulau Pinang: lajur kiri (alamat) dan lajur kanan (hubungan), dipisahkan baris "||".
+const KEPALA_SURAT_LALAI = 'JABATAN KESIHATAN NEGERI\nPULAU PINANG\nJalan Residensi\n10450 Georgetown\nPulau Pinang\nMALAYSIA\n||\nTel.  : 604 – 262 5533\nFaks : 604 – 228 0325 (PENGURUSAN)\n604 – 228 0712 (PERUBATAN)\n604 – 262 1372 (KESIHATAN AWAM)\n604 – 261 2389 (KES. & KUALITI MAKANAN)\n604 – 229 2386 (PERGIGIAN)\n604 – 228 0314 (FARMASI)\nLaman Web : http://jknpenang.moh.gov.my\nE-mel : jknpenang@moh.gov.my';
+const KEPALA_LAMA_ = 'KEMENTERIAN KESIHATAN MALAYSIA\nJABATAN KESIHATAN NEGERI PULAU PINANG\nBAHAGIAN PERKHIDMATAN KEJURUTERAAN\nJalan Residensi, 10450 Georgetown, Pulau Pinang\nTel: 604-217 5100   Laman sesawang: jknpenang.moh.gov.my';
+function _kepalaSurat_(tet) { const k = String(tet.kepala || ''); return !k.trim() || k === KEPALA_LAMA_ ? KEPALA_SURAT_LALAI : k; }
+function _kepalaKolum_(teks) { const i = teks.split('\n').findIndex(l => l.trim() === '||'), a = teks.split('\n'); return i < 0 ? [a, []] : [a.slice(0, i), a.slice(i + 1)]; }
+const BULAN_HIJRI = ['Muharam', 'Safar', 'Rabiulawal', 'Rabiulakhir', 'Jamadilawal', 'Jamadilakhir', 'Rejab', 'Syaaban', 'Ramadan', 'Syawal', 'Zulkaedah', 'Zulhijah'];
+// Bulan dan tahun Hijrah untuk surat rasmi, cth. "Rejab 1448H". Intl umm al-qura; jika tiada, kalendar Hijrah jadual.
+function _hijriTab_(y, m, d) {
+  const a = Math.floor((14 - m) / 12), yy = y + 4800 - a, mm = m + 12 * a - 3;
+  const jd = d + Math.floor((153 * mm + 2) / 5) + 365 * yy + Math.floor(yy / 4) - Math.floor(yy / 100) + Math.floor(yy / 400) - 32045;
+  let l = jd - 1948440 + 10632; const n = Math.floor((l - 1) / 10631); l = l - 10631 * n + 354;
+  const j = Math.floor((10985 - l) / 5316) * Math.floor(50 * l / 17719) + Math.floor(l / 5670) * Math.floor(43 * l / 15238);
+  l = l - Math.floor((30 - j) / 15) * Math.floor(17719 * j / 50) - Math.floor(j / 16) * Math.floor(15238 * j / 43) + 29;
+  return [30 * n + j - 30, Math.floor(24 * l / 709)];
+}
+function _hijriBT_(iso) {
+  const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/), t = m ? [+m[1], +m[2], +m[3]] : (() => { const x = new Date(); return [x.getFullYear(), x.getMonth() + 1, x.getDate()]; })();
+  let th = 0, bl = 0;
+  try {
+    const pr = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { month: 'numeric', year: 'numeric', timeZone: 'UTC' }).formatToParts(new Date(Date.UTC(t[0], t[1] - 1, t[2], 4)));
+    bl = +(pr.find(x => x.type === 'month') || {}).value; th = parseInt((pr.find(x => x.type === 'year') || {}).value, 10);
+  } catch (e) {}
+  if (!(th > 1300 && th < 1600 && bl >= 1 && bl <= 12)) [th, bl] = _hijriTab_(t[0], t[1], t[2]);
+  return BULAN_HIJRI[bl - 1] + ' ' + th + 'H';
+}
 
 function _tetapanSurat_() {
   const sh = _sheetBuat_(SH_TETAPAN, ['Kunci', 'Nilai']), o = {};
@@ -1400,7 +1424,7 @@ function getSurat(token) {
     .filter(k => admin || tadbir || k.penyedia === me || k.penyemak === me || (k.cawangan === caw && /ketua/i.test(s.f.peranan))).reverse();
   const tet = _tetapanSurat_(), em = s.emel;
   return { success: true, masuk: masuk, keluar: keluar, penyemak: _penyemakList_(), bolehDaftar: tadbir, admin: admin, bolehTetapan: _ada_(s.f, 'tetapanSurat'),
-    tetapan: { kepala: tet.kepala || KEPALA_SURAT_LALAI, adaLogo: !!tet.logoId, lakaranLogo: tet.logoLak || '' },
+    tetapan: { kepala: _kepalaSurat_(tet), adaLogo: !!tet.logoId, lakaranLogo: tet.logoLak || '' },
     saya: { lakaranTtd: tet['ttdLak:' + em] || '', lakaranCop: tet['copLak:' + em] || '' } };
 }
 
@@ -1474,55 +1498,103 @@ const _tarikhPenuh_ = s => { const m = String(_nd_(s) || '').match(/^(\d{4})-(\d
 
 // Bina (atau bina semula) Google Doc surat dalam format rasmi. tandatangan = {nama, jawatan, email, cop} jika diluluskan.
 function _binaDoc_(k, docId, lulus) {
-  const tet = _tetapanSurat_(), AL = DocumentApp.HorizontalAlignment;
+  const tet = _tetapanSurat_(), AL = DocumentApp.HorizontalAlignment, SZ = 12;
   const nama = 'Surat Keluar - ' + (k.noRujukan ? k.noRujukan + ' - ' : '') + k.perkara;
   let doc = null;
   if (docId) { try { doc = DocumentApp.openById(docId); doc.getBody().clear(); doc.setName(nama); } catch (e) { doc = null; } }
   if (!doc) { doc = DocumentApp.create(nama); try { DriveApp.getFileById(doc.getId()).moveTo(_folderSurat_('Surat Keluar')); } catch (e) {} }
   const b = doc.getBody();
-  b.setMarginTop(50).setMarginBottom(50).setMarginLeft(72).setMarginRight(72);
-  const st = {}; st[DocumentApp.Attribute.FONT_FAMILY] = 'Arial'; st[DocumentApp.Attribute.FONT_SIZE] = 11; b.setAttributes(st);
-  const p0 = b.getChild(0).asParagraph(); p0.setAlignment(AL.CENTER);
-  if (tet.logoId) _imejMuat_(p0, tet.logoId, 90, 90);
-  String(tet.kepala || KEPALA_SURAT_LALAI).split('\n').forEach((l, i) => _p_(b, l, { b: i < 3, sz: i < 3 ? 11 : 9, al: AL.CENTER, after: 0 }));
-  b.appendHorizontalRule();
-  _p_(b, 'Ruj. Kami : ' + (k.noRujukan || '(                    )'), { al: AL.RIGHT, after: 0 });
-  _p_(b, 'Tarikh      : ' + _tarikhPenuh_(k.tarikh), { al: AL.RIGHT, after: 12 });
-  String(k.penerima || '').split('\n').forEach(l => { if (l.trim()) _p_(b, l, { b: true, after: 0 }); });
-  String(k.alamat || '').split('\n').forEach(l => { if (l.trim()) _p_(b, l, { after: 0 }); });
-  _p_(b, '', { after: 0 });
-  if (k.up) _p_(b, '(u.p.: ' + k.up + ')', { after: 10 });
-  _p_(b, k.salam || 'Tuan/Puan,', { after: 10 });
-  _p_(b, String(k.perkara || '').toUpperCase(), { b: true, al: AL.JUSTIFY, after: 10 });
-  const per = String(k.isi || '').split(/\n\s*\n/).map(x => x.trim().replace(/^\d{1,2}\.\s+/, '')).filter(Boolean);
-  if (per.length && /^sekian[\s,.]*terima kasih[.\s]*$/i.test(per[per.length - 1])) per.pop();
-  per.forEach((x, i) => _p_(b, (per.length > 1 ? (i + 1) + '.     ' : '') + x, { al: AL.JUSTIFY, after: 10 }));
-  _p_(b, 'Sekian, terima kasih.', { after: 10 });
-  _p_(b, '"MALAYSIA MADANI"', { b: true, after: 0 });
-  _p_(b, '"BERKHIDMAT UNTUK NEGARA"', { b: true, after: 10 });
-  _p_(b, 'Saya yang menjalankan amanah,', { after: 4 });
-  const sp = _p_(b, '', { after: 2 });
+  b.setMarginTop(54).setMarginBottom(40).setMarginLeft(72).setMarginRight(72);
+  const st = {}; st[DocumentApp.Attribute.FONT_FAMILY] = 'Arial'; st[DocumentApp.Attribute.FONT_SIZE] = SZ; b.setAttributes(st);
+  const P = (t, o) => _p_(b, t, Object.assign({ sz: SZ, after: 0 }, o || {}));
+  const tanpaSempadan = t => { t.setBorderWidth(0); return t; };
+  const isiSel = (sel, baris, o) => {
+    sel.setPaddingTop(0).setPaddingBottom(0).setPaddingLeft(2).setPaddingRight(2);
+    baris.forEach((l, i) => { const pr = i === 0 ? sel.getChild(0).asParagraph() : sel.appendParagraph(' '); pr.setText(String(l || ' ')); pr.setFontFamily('Arial').setFontSize(o.sz(i)).setBold(o.b(i)).setSpacingAfter(0).setSpacingBefore(0).setLineSpacing(1).setForegroundColor('#000000'); });
+  };
+
+  // 1. Kepala surat: logo | alamat JKN | hubungan
+  const [kiri, kanan] = _kepalaKolum_(_kepalaSurat_(tet));
+  const tk = tanpaSempadan(b.insertTable(0, [['', '', '']]));
+  const r0 = tk.getRow(0);
+  r0.getCell(0).setWidth(100); r0.getCell(1).setWidth(150); r0.getCell(2).setWidth(200);
+  r0.getCell(0).setPaddingLeft(0).setPaddingRight(4);
+  if (tet.logoId) _imejMuat_(r0.getCell(0).getChild(0).asParagraph(), tet.logoId, 92, 74);
+  isiSel(r0.getCell(1), kiri, { sz: i => i < 2 ? 9 : 8, b: i => i < 2 });
+  isiSel(r0.getCell(2), kanan, { sz: () => 6.5, b: () => false });
+  const garis = b.getChild(1).asParagraph(); garis.setSpacingAfter(6); garis.appendHorizontalRule();
+
+  // 2. Ruj. Kami / Tarikh / Hijrah (blok kanan)
+  const tr = tanpaSempadan(b.appendTable([['', 'Ruj Kami', ': ' + (k.noRujukan || '')], ['', 'Tarikh', ': ' + _tarikhPenuh_(k.tarikh)], ['', '', '  ' + _hijriBT_(k.tarikh)]]));
+  for (let i = 0; i < 3; i++) { const rw = tr.getRow(i); rw.getCell(0).setWidth(215); rw.getCell(1).setWidth(62); for (let j = 0; j < 3; j++) isiSel(rw.getCell(j), [rw.getCell(j).getText()], { sz: () => 11, b: () => false }); }
+  P(''); P('');
+
+  // 3. Penerima
+  const edaran = /senarai\s+edaran/i.test(String(k.penerima || ''));
+  String(k.penerima || '').split('\n').forEach(l => { if (l.trim()) P(l, { b: true }); });
+  if (!edaran) String(k.alamat || '').split('\n').forEach(l => { if (l.trim()) P(l); });
+  P('');
+  if (k.up) { P('(u.p.: ' + k.up + ')'); P(''); }
+  P(k.salam || 'Tuan/Puan,'); P('');
+
+  // 4. Perkara: baris pertama huruf besar; baris seterusnya (cth. No. Kontrak) tebal seperti ditaip
+  const pk = String(k.perkara || '').split(/\n|\s\|\s/).map(x => x.trim()).filter(Boolean);
+  pk.forEach((l, i) => { P(i === 0 ? l.toUpperCase() : l, { b: true, al: AL.JUSTIFY }); P(''); });
+
+  // 5. Isi: perenggan pertama tanpa nombor, seterusnya 2., 3., ...; perenggan penutup "Kerjasama..." tanpa nombor
+  _perenggan_(k.isi).forEach(x => { P(x.n ? x.n + '.\t' + x.t : x.t, { al: AL.JUSTIFY }); P(''); });
+  P('Sekian, terima kasih.'); P('');
+  P('“MALAYSIA MADANI”', { b: true });
+  P('“BERKHIDMAT UNTUK NEGARA”', { b: true }); P('');
+  P('Saya yang menjalankan amanah,');
+  const sp = P('');
   let ada = false;
   if (lulus) {
     const em = String(lulus.email || '').toLowerCase();
     if (tet['ttdId:' + em]) ada = _imejMuat_(sp, tet['ttdId:' + em], 150, 70) || ada;
     if (lulus.cop && tet['copId:' + em]) { sp.appendText('     '); ada = _imejMuat_(sp, tet['copId:' + em], 160, 80) || ada; }
   }
-  if (!ada) { _p_(b, '', { after: 0 }); _p_(b, '', { after: 0 }); }
+  if (!ada) { P(''); P(''); }
+  P('(' + String(k.penyemak || 'NAMA PENANDATANGAN').toUpperCase() + ')', { b: true });
   const pen = _pegawaiSemua_().find(x => _validNama_(x.nama) === k.penyemak);
-  _p_(b, '(' + String(k.penyemak || 'NAMA PENANDATANGAN').toUpperCase() + ')', { b: true, after: 0 });
-  if (pen) {
-    if (lulus && !/ketua jurutera/i.test(pen.peranan || '') && _penggantiKJHariIni_() === k.penyemak) ['Pemangku Ketua Jurutera Negeri', 'Bahagian Perkhidmatan Kejuruteraan', 'b.p. Pengarah Kesihatan Negeri', 'Jabatan Kesihatan Negeri Pulau Pinang'].forEach(l => _p_(b, l, { after: 0 }));
-    else if (/ketua jurutera/i.test(pen.peranan || '')) ['Ketua Jurutera Negeri', 'Bahagian Perkhidmatan Kejuruteraan', 'b.p. Pengarah Kesihatan Negeri', 'Jabatan Kesihatan Negeri Pulau Pinang'].forEach(l => _p_(b, l, { after: 0 }));
-    else if (/menanggung/i.test(pen.peranan || '')) [pen.jawatan || '', 'Menanggung Tugas Ketua Cawangan', _normCaw_(pen.cawangan), 'Bahagian Perkhidmatan Kejuruteraan', 'Jabatan Kesihatan Negeri Pulau Pinang'].filter(Boolean).forEach(l => _p_(b, l, { after: 0 }));
-    else [pen.jawatan || 'Ketua Cawangan', _normCaw_(pen.cawangan), 'Bahagian Perkhidmatan Kejuruteraan', 'Jabatan Kesihatan Negeri Pulau Pinang'].filter(Boolean).forEach(l => _p_(b, l, { after: 0 }));
-  }
+  _blokJawatan_(pen, k.penyemak, !!lulus).forEach(l => P(l));
   if (String(k.sk || '').trim()) {
-    _p_(b, '', { after: 6 }); _p_(b, 's.k.:', { after: 2 });
-    String(k.sk).split('\n').forEach(l => { if (l.trim()) _p_(b, l, { sz: 10, after: 0, ind: 18 }); });
+    P(''); P(''); P('s.k.:'); P('');
+    String(k.sk).split('\n').forEach(l => P(l.trim()));
   }
+
+  // 6. Senarai edaran (muka surat baharu) jika penerima "SEPERTI SENARAI EDARAN"
+  if (edaran && String(k.alamat || '').trim()) {
+    b.appendPageBreak();
+    P('SENARAI EDARAN', { b: true });
+    String(k.alamat).split('\n').forEach(l => P(l.trim()));
+  }
+
+  // 7. Kaki surat rasmi
+  try {
+    const f = doc.getFooter() || doc.addFooter(); f.clear();
+    const f0 = f.getChild(0).asParagraph(); f0.appendHorizontalRule();
+    const f1 = f.appendParagraph('Kami Sedia Membantu'); f1.setAlignment(AL.CENTER).setFontFamily('Arial').setFontSize(13).setBold(true).setForegroundColor('#1F3864').setSpacingAfter(0);
+    const f2 = f.appendParagraph('Penyayang . Profesionalisme . Kerja Berpasukan'); f2.setAlignment(AL.CENTER).setFontFamily('Arial').setFontSize(7.5).setBold(true).setForegroundColor('#2E75B6').setSpacingAfter(0);
+  } catch (e) {}
   doc.saveAndClose();
   return doc.getId();
+}
+// Pecahan perenggan rasmi: [{n: nombor atau 0, t: teks}]
+function _perenggan_(isi) {
+  const per = String(isi || '').split(/\n\s*\n/).map(x => x.trim().replace(/^\d{1,2}\.\s+/, '')).filter(Boolean);
+  if (per.length && /^sekian[\s,.]*terima kasih[.\s]*$/i.test(per[per.length - 1])) per.pop();
+  if (!per.length || !/^dengan (segala )?hormat/i.test(per[0])) per.unshift('Dengan segala hormatnya saya merujuk perkara di atas.');
+  const tutup = per.length > 2 && /^(kerjasama|segala kerjasama|perhatian|sebarang pertanyaan|jasa baik)/i.test(per[per.length - 1]);
+  return per.map((t, i) => ({ n: i === 0 || (tutup && i === per.length - 1) ? 0 : i + 1, t: t }));
+}
+function _blokJawatan_(pen, nama, lulus) {
+  if (!pen) return [];
+  const BP = 'Bahagian Perkhidmatan Kejuruteraan', JKN = 'Jabatan Kesihatan Negeri Pulau Pinang';
+  if (lulus && !/ketua jurutera/i.test(pen.peranan || '') && _penggantiKJHariIni_() === nama) return ['Pemangku Ketua Jurutera Negeri', BP, 'b.p. Pengarah Kesihatan Negeri', JKN];
+  if (/ketua jurutera/i.test(pen.peranan || '')) return ['Ketua Jurutera Negeri', BP, 'b.p. Pengarah Kesihatan Negeri', JKN];
+  if (/menanggung/i.test(pen.peranan || '')) return [pen.jawatan || '', 'Menanggung Tugas Ketua Cawangan', _normCaw_(pen.cawangan), BP, JKN].filter(Boolean);
+  return [pen.jawatan || 'Ketua Cawangan', _normCaw_(pen.cawangan), BP, JKN].filter(Boolean);
 }
 
 function saveSuratKeluar(token, d, lampiran) {
