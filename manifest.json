@@ -1,17 +1,18 @@
 {
-  "name": "EngHub PENANG · JKN Pulau Pinang",
-  "short_name": "EngHub PENANG",
-  "start_url": "./index.html",
+  "name": "EngHub Penang · BPKj JKN Pulau Pinang",
+  "short_name": "EngHub",
+  "description": "Hab maklumat dan pengurusan tugasan Bahagian Perkhidmatan Kejuruteraan, Jabatan Kesihatan Negeri Pulau Pinang",
+  "lang": "ms",
+  "id": "/EngHub-Penang/",
+  "start_url": "./?buka=1",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#090d16",
-  "theme_color": "#0d9488",
-  "orientation": "portrait",
+  "orientation": "any",
+  "background_color": "#090D16",
+  "theme_color": "#090D16",
   "icons": [
-    {
-      "src": "icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

@@ -1,28 +1,111 @@
 <!DOCTYPE html>
 <html lang="ms">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>EngHub PENANG</title>
-  <meta name="theme-color" content="#0d9488">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="manifest" href="manifest.json">
-  <link rel="icon" type="image/png" href="icon-512.png">
-  <link rel="apple-touch-icon" href="icon-512.png">
-  <style>
-    html, body { margin: 0; padding: 0; height: 100%; background: #090d16; }
-    #wrap { position: fixed; inset: 0; overflow: auto; -webkit-overflow-scrolling: touch; }
-    iframe { display: block; width: 100%; height: 100%; border: 0; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EngHub Penang · BPKj JKN Pulau Pinang</title>
+<meta name="description" content="EngHub Penang: Hab maklumat dan pengurusan tugasan Bahagian Perkhidmatan Kejuruteraan, JKN Pulau Pinang">
+<meta name="theme-color" content="#090D16">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EngHub">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#090D16}
+#app{position:fixed;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .5s ease;background:#f8fafc}
+#app.on{opacity:1}
+#splash{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:32px 20px calc(32px + env(safe-area-inset-bottom));color:#fff;text-align:center;background:radial-gradient(120% 90% at 50% 0%,#0F2A47 0%,#090D16 60%);overflow:hidden;transition:opacity .5s ease}
+#splash.off{opacity:0;pointer-events:none}
+#splash>*:not(.glow):not(.org){position:relative;z-index:1}
+.glow{position:absolute;border-radius:50%;filter:blur(60px);opacity:.45;pointer-events:none;animation:apung 9s ease-in-out infinite alternate}
+.glow.a{width:55vmax;height:55vmax;background:#0EA5E9;top:-25vmax;left:-20vmax}
+.glow.b{width:40vmax;height:40vmax;background:#F59E0B;bottom:-18vmax;right:-14vmax;opacity:.32;animation-delay:-4s}
+@keyframes apung{to{transform:translate(4vmax,3vmax) scale(1.08)}}
+.logo{width:min(78vw,380px);height:auto;filter:drop-shadow(0 10px 30px rgba(14,165,233,.25))}
+.tag{margin:0;font-size:15px;font-weight:600;color:#CBD5E1;max-width:420px;line-height:1.45}
+.rule{display:flex;width:120px;height:4px;border-radius:2px;overflow:hidden}.rule i{flex:1}
+.bar{width:180px;height:3px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:40%;background:linear-gradient(90deg,#2DD4BF,#F59E0B);border-radius:2px;animation:gerak 1.3s ease-in-out infinite}
+@keyframes gerak{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+.muted{font-size:13.5px;color:#94A3B8;margin:0}
+.org{position:absolute;bottom:calc(20px + env(safe-area-inset-bottom));left:0;right:0;font-size:11.5px;letter-spacing:.06em;color:#64748B;padding:0 16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border:0;border-radius:12px;font-size:15px;font-weight:700;text-decoration:none;cursor:pointer;background:#F59E0B;color:#111827}
+.pill{position:fixed;z-index:6;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:#0F2A47;color:#fff;border:1px solid #1E3A5F;border-radius:999px;padding:4px 6px 4px 14px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:14px;max-width:calc(100vw - 24px)}
+.pill span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill button{border:0;cursor:pointer;font:inherit;font-weight:700;border-radius:999px;min-height:34px;padding:0 14px;background:#F59E0B;color:#111827;flex:none}
+.pill button.x{background:transparent;color:#fff;padding:0 10px;font-size:18px}
+#ios{flex-direction:column;align-items:stretch;border-radius:16px;padding:12px 14px;gap:6px;top:auto;bottom:calc(16px + env(safe-area-inset-bottom));white-space:normal;width:min(92vw,380px)}
+#ios b{font-size:14.5px}#ios p{margin:0;font-size:13px;color:#CBD5E1;line-height:1.45}
+#ios .x{position:absolute;right:4px;top:4px}
+@media (prefers-reduced-motion:reduce){.glow,.bar i{animation:none!important}}
+[hidden]{display:none!important}
+</style>
 </head>
 <body>
-  <div id="wrap">
-    <iframe src="https://script.google.com/macros/s/AKfycbyEY_r-jeiC0NqE68wJj4EAv2U1N01nJ19hnMXtRu83M70q4hw32vN1XoCQvpFnqpFz/exec" allow="geolocation; microphone; camera"></iframe>
-  </div>
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
-    }
-  </script>
+<iframe id="app" title="EngHub Penang" allow="clipboard-write; fullscreen; geolocation; camera"></iframe>
+<div id="splash" role="status">
+  <div class="glow a" aria-hidden="true"></div><div class="glow b" aria-hidden="true"></div>
+  <img class="logo" src="logo.png" alt="EngHub Penang">
+  <div class="rule" aria-hidden="true"><i style="background:#0EA5E9"></i><i style="background:#2DD4BF"></i><i style="background:#F59E0B"></i></div>
+  <p class="tag">Hab Maklumat & Pengurusan Tugasan Kejuruteraan</p>
+  <div class="bar" id="spin" aria-hidden="true"><i></i></div>
+  <p class="muted" id="msg">Sedang membuka EngHub...</p>
+  <a class="btn" id="buka" hidden>Buka EngHub</a>
+  <span class="org">BAHAGIAN PERKHIDMATAN KEJURUTERAAN · JABATAN KESIHATAN NEGERI PULAU PINANG</span>
+</div>
+<div class="pill" id="pasang" hidden><span>Pasang EngHub di peranti ini?</span><button type="button" id="pasangYa">Pasang</button><button type="button" class="x" id="pasangX" aria-label="Tutup">&times;</button></div>
+<div class="pill" id="ios" hidden>
+  <button type="button" class="x" id="iosX" aria-label="Tutup">&times;</button>
+  <b>Pasang EngHub di iPhone / iPad</b>
+  <p>1. Tekan butang <b>Kongsi</b> (petak dengan anak panah ke atas) di Safari.<br>2. Pilih <b>Tambah ke Skrin Utama</b>.<br>3. Tekan <b>Tambah</b>. Ikon EngHub akan muncul di skrin utama.</p>
+</div>
+<script>
+var APP_URL = 'https://script.google.com/macros/s/AKfycbyEY_r-jeiC0NqE68wJj4EAv2U1N01nJ19hnMXtRu83M70q4hw32vN1XoCQvpFnqpFz/exec';
+var $ = function (id) { return document.getElementById(id); };
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function () {}); }
+$('buka').href = APP_URL;
+
+// Sistem dimuatkan dalam bingkai supaya alamat kekal pendek (github.io).
+// EngHub menghantar isyarat "sedia" apabila berjaya dimuatkan. Jika pelayar menyekat
+// sistem dalam bingkai (contohnya Safari), buka terus di halaman penuh.
+var sedia = false;
+window.addEventListener('message', function (e) {
+  var h = ''; try { h = new URL(e.origin).hostname; } catch (x) {}
+  if (!e.data || e.data.enghub !== 'sedia' || !/(\.googleusercontent\.com|\.google\.com)$/.test(h)) return;
+  sedia = true;
+  $('app').classList.add('on');
+  $('splash').classList.add('off');
+  setTimeout(function () { $('splash').hidden = true; }, 600);
+});
+$('app').src = APP_URL;
+setTimeout(function () { if (!sedia) $('msg').textContent = 'Sedang memuatkan sistem...'; }, 4000);
+setTimeout(function () {
+  if (sedia) return;
+  $('msg').textContent = 'Membuka EngHub di halaman penuh...';
+  $('buka').hidden = false;
+  location.replace(APP_URL);
+}, 15000);
+
+// Butang pasang app (Chrome / Edge / Android) jika belum dipasang.
+var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+var deferred = null;
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; if (!localStorage.getItem('enghub_tak_pasang')) $('pasang').hidden = false; });
+$('pasangYa').addEventListener('click', function () {
+  if (!deferred) return; deferred.prompt();
+  deferred.userChoice.finally(function () { deferred = null; $('pasang').hidden = true; });
+});
+$('pasangX').addEventListener('click', function () { $('pasang').hidden = true; localStorage.setItem('enghub_tak_pasang', '1'); });
+window.addEventListener('appinstalled', function () { $('pasang').hidden = true; });
+
+// iPhone / iPad: Safari tiada butang pasang automatik, jadi tunjuk panduan ringkas.
+var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (ios && !standalone && !localStorage.getItem('enghub_tak_pasang_ios')) $('ios').hidden = false;
+$('iosX').addEventListener('click', function () { $('ios').hidden = true; localStorage.setItem('enghub_tak_pasang_ios', '1'); });
+</script>
 </body>
 </html>
