@@ -208,6 +208,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 .sk-form{min-width:0}
 .sk-prev{position:sticky;top:0;background:#eef1f5;border:1px solid var(--border);border-radius:14px;padding:14px;max-height:calc(92vh - 90px);overflow:auto}
 .sk-prev-h{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px}
+@keyframes putar{to{transform:rotate(360deg)}}.berputar svg.ic{animation:putar 1s linear infinite}
 .paper{background:#fff;color:#111;box-shadow:0 2px 14px rgba(15,23,42,.14);padding:44px 56px 30px;font-family:Arial,Helvetica,sans-serif;font-size:12.5px;line-height:1.45;max-width:720px;margin:0 auto;min-height:900px;display:flex;flex-direction:column}
 .paper .kep{display:grid;grid-template-columns:96px 1.1fr 1.5fr;gap:6px;align-items:start;border-bottom:1.5px solid #111;padding-bottom:8px;margin-bottom:10px}
 .paper .kep img{max-width:92px;max-height:74px}
@@ -605,7 +606,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 
     <div class="side-foot">
       <button type="button" class="nav-btn" onclick="kongsiEngHub()"><svg class="ic"><use href="#i-share"/></svg>Kongsi EngHub</button>
-      <button type="button" class="nav-btn" onclick="refreshData()"><svg class="ic"><use href="#i-refresh"/></svg>Muat Semula Data</button>
+      <button type="button" class="nav-btn" id="btnSegar" onclick="refreshData()"><svg class="ic"><use href="#i-refresh"/></svg>Muat Semula Data</button>
       <button type="button" class="nav-btn" onclick="toggleTheme()"><svg class="ic"><use href="#i-sun"/></svg><span id="themeLbl">Mod Gelap</span></button>
       <button type="button" class="nav-btn danger" onclick="confirmLogout()"><svg class="ic"><use href="#i-out"/></svg>Log Keluar</button>
     </div>
@@ -1284,15 +1285,23 @@ window.addEventListener('load', () => {
   // 1) Sambung sesi tersimpan; 2) jika tiada, cuba akaun Google secara senyap.
   const tok = localStorage.getItem('enghub_token');
   const cubaGoogle = () => { if (sessionStorage.getItem('enghub_keluar') !== '1') handleLogin(true); };
+  // Mula segera dengan data tersimpan (jika ada), kemudian sahkan sesi dan muat data terkini di latar.
+  let cu = null; try { cu = JSON.parse(localStorage.getItem('enghub_cu') || 'null'); } catch (e) {}
+  const segera = !!(tok && cu && cu.nama && localStorage.getItem('enghub_data'));
+  if (segera) { CURRENT_USER = cu; startApp(); }
   if (tok) {
     google.script.run.withSuccessHandler(r => {
-      if (r && r.success) { CURRENT_USER = r.user; startApp(); } else { localStorage.removeItem('enghub_token'); cubaGoogle(); }
-    }).withFailureHandler(() => cubaGoogle()).sambungSesi(tok);
+      if (r && r.success) {
+        try { localStorage.setItem('enghub_cu', JSON.stringify(r.user)); } catch (e) {}
+        if (!segera) { CURRENT_USER = r.user; startApp(); } else if (r.user.nama !== CURRENT_USER.nama || r.user.peranan !== CURRENT_USER.peranan || JSON.stringify(r.user.akses || '') !== JSON.stringify(CURRENT_USER.akses || '')) { CURRENT_USER = r.user; startApp(); }
+      } else { if (segera) handleLogout(); localStorage.removeItem('enghub_token'); cubaGoogle(); }
+    }).withFailureHandler(() => { if (!segera) cubaGoogle(); }).sambungSesi(tok);
   } else cubaGoogle();
 });
 function masukOk(r) {
   sessionStorage.removeItem('enghub_keluar');
   localStorage.setItem('enghub_token', r.token);
+  try { localStorage.setItem('enghub_cu', JSON.stringify(r.user)); } catch (e) {}
   $('loginPw').value = ''; CURRENT_USER = r.user; startApp();
 }
 function handlePwLogin() {
@@ -1322,7 +1331,7 @@ function confirmLogout() {
 }
 function handleLogout() {
   const tok = localStorage.getItem('enghub_token'); if (tok) google.script.run.logoutSesi(tok);
-  localStorage.removeItem('enghub_token'); sessionStorage.setItem('enghub_keluar', '1'); CURRENT_USER = null; DATA = null;
+  ['enghub_token', 'enghub_cu', 'enghub_data'].forEach(k => localStorage.removeItem(k)); sessionStorage.setItem('enghub_keluar', '1'); CURRENT_USER = null; DATA = null;
   closeModal('profileModal'); $('appRoot').classList.add('hidden'); $('loginOverlay').classList.remove('hidden');
 }
 function startApp() {
@@ -1344,21 +1353,32 @@ function tickClock() {
   $('clockDate').textContent = HARI[n.getDay()] + ', ' + pad(n.getDate()) + '/' + pad(n.getMonth() + 1) + '/' + n.getFullYear();
   if (n.getSeconds() === 0) updateNowLine();
 }
-function refreshData() {
-  $('loading').classList.remove('hidden');
-  google.script.run.withSuccessHandler(d => {
+function terimaData(d) {
     $('loading').classList.add('hidden');
     // Seragamkan nama Cawangan Kawalselia Fasiliti di sisi klien juga
     (d.pegawai || []).forEach(p => p.cawangan = normCaw(p.cawangan));
     (d.tugasan || []).forEach(t => t.cawangan = normCaw(t.cawangan));
     (d.mesyuarat || []).forEach(m => m.cawangan = normCaw(m.cawangan));
     d.cawanganList = Array.from(new Set((d.cawanganList || []).map(normCaw).filter(Boolean)));
+    const nota = document.activeElement === $('notaText');
     DATA = d;
-    $('notaText').value = d.nota || '';
+    if (!nota) $('notaText').value = d.nota || '';
     populateSelects(); renderAll();
+}
+function refreshData() {
+  // Paparkan salinan tersimpan dahulu supaya EngHub terbuka serta-merta; data terkini menyusul.
+  let cache = null;
+  if (!DATA) { try { const c = JSON.parse(localStorage.getItem('enghub_data') || 'null'); if (c && c.u === CURRENT_USER.nama && c.d) cache = c.d; } catch (e) {} }
+  if (cache) { terimaData(cache); $('loading').classList.add('hidden'); setUserAvatar(); }
+  else if (!DATA) $('loading').classList.remove('hidden');
+  const btn = $('btnSegar'); if (btn) btn.classList.add('berputar');
+  google.script.run.withSuccessHandler(d => {
+    if (btn) btn.classList.remove('berputar');
+    terimaData(d);
+    try { localStorage.setItem('enghub_data', JSON.stringify({ u: CURRENT_USER.nama, d: d })); } catch (e) {}
     if (!SURAT) loadSurat(true);
     setUserAvatar(); loadFoto();
-  }).withFailureHandler(e => { $('loading').classList.add('hidden'); alert('Ralat: ' + e.message); }).getDashboardData(CURRENT_USER.nama);
+  }).withFailureHandler(e => { if (btn) btn.classList.remove('berputar'); $('loading').classList.add('hidden'); if (!DATA) alert('Ralat: ' + e.message); else showToast('Gagal memuat data terkini. Memaparkan salinan tersimpan.'); }).getDashboardData(CURRENT_USER.nama);
 }
 function switchTab(id) {
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active')); $(id).classList.add('active');

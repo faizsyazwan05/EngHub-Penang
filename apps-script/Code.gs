@@ -1347,12 +1347,28 @@ function _hijriBT_(iso) {
   return BULAN_HIJRI[bl - 1] + ' ' + th + 'H';
 }
 
+// Tetapan surat (termasuk gambar pegawai) dibaca sekali dan disimpan dalam CacheService (dipecah kepada cebisan 90 KB).
+let _TET_ = null;
 function _tetapanSurat_() {
+  if (_TET_) return _TET_;
+  const c = CacheService.getScriptCache();
+  try {
+    const n = parseInt(c.get('tet_n') || '', 10);
+    if (n > 0) { const keys = []; for (let i = 0; i < n; i++) keys.push('tet_' + i); const all = c.getAll(keys); if (keys.every(k => all[k] != null)) { _TET_ = JSON.parse(keys.map(k => all[k]).join('')); return _TET_; } }
+  } catch (e) {}
   const sh = _sheetBuat_(SH_TETAPAN, ['Kunci', 'Nilai']), o = {};
   _table_(sh).rows.forEach(r => { if (r.kunci) o[r.kunci] = r.nilai; });
+  _TET_ = o;
+  try {
+    const j = JSON.stringify(o), put = {}, SZ = 90000; let i = 0;
+    for (let x = 0; x < j.length; x += SZ) put['tet_' + (i++)] = j.slice(x, x + SZ);
+    put.tet_n = String(i); c.putAll(put, 21600);
+  } catch (e) {}
   return o;
 }
+function _tetapanBuang_() { _TET_ = null; try { CacheService.getScriptCache().remove('tet_n'); } catch (e) {} }
 function _setTetapanSurat_(k, v) {
+  _tetapanBuang_();
   const sh = _sheetBuat_(SH_TETAPAN, ['Kunci', 'Nilai']), n = sh.getLastRow();
   if (n >= 2) {
     const keys = sh.getRange(2, 1, n - 1, 1).getValues();
