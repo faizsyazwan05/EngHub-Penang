@@ -1646,7 +1646,7 @@ function _binaMemo_(k, docId, lulus) {
 }
 // Pecahan perenggan rasmi: [{n: nombor atau 0, t: teks}]
 // Baris blok berinden: "Label   : nilai" jadi "Label<tab>: nilai"; baris sambungan tanpa ":" dijajarkan selepas ": ".
-function _blokBaris_(x) { return x.split('\n').map((l, i) => { const t = l.trim(); return /[ \t]{2,}:|^\S+\s*:/.test(t) || i === 0 ? t.replace(/[ \t]{2,}:[ \t]*/, '\t: ') : '\t  ' + t; }).join('\n'); }
+function _blokBaris_(x) { return x.split('\n').map((l, i) => { const t = l.trim(); return /[ \t]{2,}:|^\S+\s*:/.test(t) || i === 0 ? t.replace(/[ \t]{2,}:[ \t]*/, '\t: ') : '\t\t  ' + t; }).join('\n'); }
 function _perenggan_(isi, memo) {
   // Blok yang dimulakan dengan ruang/tab (cth. Tarikh/Masa/Tempat) dikekalkan sebagai blok berinden tanpa nombor.
   const per = String(isi || '').replace(/\r/g, '').split(/\n[ \t]*\n/).filter(x => x.trim()).map(x => /^[ \t]/.test(x)
