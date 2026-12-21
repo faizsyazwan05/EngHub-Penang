@@ -1169,7 +1169,7 @@ function deleteGantiKJ(token, id) {
 /* ================================================================== */
 /* PENTADBIR: URUS PEGAWAI                                             */
 /* ================================================================== */
-const PERANAN_LIST = ['Pegawai', 'Jurutera', 'Penolong Jurutera', 'Ketua Unit', 'Ketua Cawangan', 'Ketua Jurutera', 'Admin'];
+const PERANAN_LIST = ['Pegawai', 'Jurutera', 'Penolong Jurutera', 'Ketua Unit', 'Ketua Cawangan', 'Ketua Cawangan (Menanggung Tugas)', 'Ketua Jurutera', 'Admin'];
 function _adminSesi_(token) {
   const s = _sesi_(token);
   if (!s) return { err: { success: false, message: 'Sesi tamat. Sila log masuk semula.' } };
@@ -1509,6 +1509,7 @@ function _binaDoc_(k, docId, lulus) {
   if (pen) {
     if (lulus && !/ketua jurutera/i.test(pen.peranan || '') && _penggantiKJHariIni_() === k.penyemak) ['Pemangku Ketua Jurutera Negeri', 'Bahagian Perkhidmatan Kejuruteraan', 'b.p. Pengarah Kesihatan Negeri', 'Jabatan Kesihatan Negeri Pulau Pinang'].forEach(l => _p_(b, l, { after: 0 }));
     else if (/ketua jurutera/i.test(pen.peranan || '')) ['Ketua Jurutera Negeri', 'Bahagian Perkhidmatan Kejuruteraan', 'b.p. Pengarah Kesihatan Negeri', 'Jabatan Kesihatan Negeri Pulau Pinang'].forEach(l => _p_(b, l, { after: 0 }));
+    else if (/menanggung/i.test(pen.peranan || '')) [pen.jawatan || '', 'Menanggung Tugas Ketua Cawangan', _normCaw_(pen.cawangan), 'Bahagian Perkhidmatan Kejuruteraan', 'Jabatan Kesihatan Negeri Pulau Pinang'].filter(Boolean).forEach(l => _p_(b, l, { after: 0 }));
     else [pen.jawatan || 'Ketua Cawangan', _normCaw_(pen.cawangan), 'Bahagian Perkhidmatan Kejuruteraan', 'Jabatan Kesihatan Negeri Pulau Pinang'].filter(Boolean).forEach(l => _p_(b, l, { after: 0 }));
   }
   if (String(k.sk || '').trim()) {

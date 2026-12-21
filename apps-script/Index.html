@@ -1849,6 +1849,8 @@ const FUNGSI_CAW = {
 let DR_MODE = 'peg', DR_ST = 'Semua', DR_NAMA = '';
 const isKJ = p => /ketua jurutera/i.test(p.peranan || '');
 const isKC = p => /ketua cawangan/i.test(p.peranan || '');
+const isKCT = p => isKC(p) && /menanggung/i.test(p.peranan || '');
+const lblKC = p => isKCT(p) ? 'Menanggung Tugas KC' : 'Ketua Cawangan';
 function drView(v) {
   DR_MODE = v;
   document.querySelectorAll('#drSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
@@ -1857,7 +1859,7 @@ function drView(v) {
 }
 function drKad(p) {
   const st = p.statusPergerakan || 'Belum Dikemaskini', dot = STATUS_DOT[st] || '#94a3b8';
-  const tags = [p.gred, cawKod(p.cawangan), isKJ(p) ? 'Ketua Jurutera' : isKC(p) ? 'Ketua Cawangan' : '', p.pengkhususan].filter(Boolean);
+  const tags = [p.gred, cawKod(p.cawangan), isKJ(p) ? 'Ketua Jurutera' : isKC(p) ? lblKC(p) : '', p.pengkhususan].filter(Boolean);
   return '<button type="button" class="dr-c ' + cawCls(p.cawangan) + '" data-n="' + esc(p.nama) + '" onclick="openDr(this.dataset.n)">' +
     avatar(p.nama, 58, '<i class="av-dot" style="--sd:' + dot + '"></i>') +
     '<div><div class="nm">' + esc(shortName(p.nama)) + '</div><div class="jw">' + esc(p.jawatan || '') + '</div></div>' +
@@ -1895,7 +1897,7 @@ function openDr(nama) {
   $('drBody').innerHTML = (FOTO[nama] ? '<img class="dr-big" src="' + esc(FOTO[nama]) + '" alt="" onclick="drBesar()" title="Klik untuk besarkan">' : '') +
     '<div class="dr-mh">' + (FOTO[nama] ? '' : avatar(nama, 84, '<i class="av-dot" style="--sd:' + dot + '"></i>')) +
     '<div style="min-width:0"><h3 style="font-size:17px;line-height:1.3">' + esc(p.nama) + '</h3><div class="muted" style="font-size:12.5px">' + esc(p.jawatan || '') + (p.gred ? ' · ' + esc(p.gred) : '') + '</div>' +
-    '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + cawBadge(p.cawangan) + (isKJ(p) ? '<span class="badge b-ok">Ketua Jurutera</span>' : isKC(p) ? '<span class="badge b-ok">Ketua Cawangan</span>' : '') + '</div></div></div>' +
+    '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + cawBadge(p.cawangan) + (isKJ(p) ? '<span class="badge b-ok">Ketua Jurutera</span>' : isKC(p) ? '<span class="badge b-ok">' + lblKC(p) + '</span>' : '') + '</div></div></div>' +
     (bolehFoto(nama) ? '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px"><button type="button" class="btn btn-sm" id="btnFoto" onclick="$(\'drFoto\').click()">' + ic('camera') + (FOTO[nama] ? 'Tukar Gambar' : 'Muat Naik Gambar') + '</button>' +
       (FOTO[nama] ? '<button type="button" class="btn btn-sm btn-danger" onclick="buangFoto()">Buang Gambar</button>' : '') + '</div>' : '') +
     '<div class="dr-kv"><div><label>Status hari ini</label><b style="color:' + dot + '">' + esc(st) + '</b>' + (p.catatanPergerakan ? '<div class="muted" style="font-size:11.5px">' + esc(p.catatanPergerakan) + '</div>' : '') + '</div>' +
@@ -2007,7 +2009,7 @@ function buangFoto() {
 }
 function orgOrang(p, kc) {
   return '<button type="button" class="org-p' + (kc ? ' kc' : '') + '" data-n="' + esc(p.nama) + '" onclick="openDr(this.dataset.n)">' + avatar(p.nama, 34) +
-    '<span style="min-width:0"><b>' + esc(shortName(p.nama)) + '</b><small>' + esc((kc ? 'Ketua Cawangan · ' : '') + (p.jawatan || '') + (p.gred ? ', ' + p.gred : '')) + '</small></span></button>';
+    '<span style="min-width:0"><b>' + esc(shortName(p.nama)) + '</b><small>' + esc((kc ? lblKC(p) + ' · ' : '') + (p.jawatan || '') + (p.gred ? ', ' + p.gred : '')) + '</small></span></button>';
 }
 function renderOrg() {
   const peg = DATA.pegawai, kj = peg.find(isKJ), td = todayStr();
@@ -2020,8 +2022,9 @@ function renderOrg() {
       (gkj ? '<small style="color:var(--warn);font-weight:800">Pemangku hari ini: ' + esc(shortName(gkj.pengganti)) + '</small>' : '') + '</span></button>' : '<div class="org-node kj"><b>Ketua Jurutera Negeri</b></div>') +
     '</div><div class="org-v"></div>' +
     '<div class="org-row" style="--n:' + cols.length + '">' + cols.map(x => {
-      const kc = x.ps.filter(isKC), lain = x.ps.filter(p => !isKC(p));
-      return '<div class="org-col ' + cawCls(x.c.nama) + '"><h4>' + esc(x.c.kod) + '<small>' + esc(x.c.nama.replace(/\s*\([A-Z]+\)$/, '')) + '</small></h4>' + kc.map(p => orgOrang(p, true)).join('') + lain.map(p => orgOrang(p, false)).join('') + '</div>';
+      const kc = x.ps.filter(isKC), lain = x.ps.filter(p => !isKC(p)), kosong = kc.length && kc.every(isKCT);
+      return '<div class="org-col ' + cawCls(x.c.nama) + '"><h4>' + esc(x.c.kod) + '<small>' + esc(x.c.nama.replace(/\s*\([A-Z]+\)$/, '')) + '</small></h4>' +
+        (kosong ? '<div class="org-p" style="border-style:dashed;cursor:default;opacity:.8"><span class="av" style="width:34px;height:34px;background:var(--surface-2);color:var(--txt-3);font-size:14px">?</span><span><b>Ketua Cawangan</b><small>Jawatan kosong</small></span></div>' : '') + kc.map(p => orgOrang(p, true)).join('') + lain.map(p => orgOrang(p, false)).join('') + '</div>';
     }).join('') + '</div></div>' +
     '<p class="muted" style="font-size:11.5px;margin-top:14px">Struktur berkuat kuasa 1 Disember 2026. Disusun ikut gred, dan dikemas kini automatik daripada senarai pegawai.</p></div>';
 }
@@ -2736,7 +2739,7 @@ function deleteMasuk() { if (confirm('Padam surat masuk ini?')) gs('deleteSuratM
 function penyemakOpts(sel) {
   const caw = myCaw(), L = (SURAT && SURAT.penyemak) || [];
   const urut = L.filter(p => p.cawangan === caw && !/jurutera/i.test(p.peranan)).concat(L.filter(p => /jurutera/i.test(p.peranan)), L.filter(p => p.cawangan !== caw && !/jurutera/i.test(p.peranan)));
-  return '<option value="">- pilih -</option>' + urut.map(p => '<option value="' + esc(p.nama) + '"' + (p.nama === sel ? ' selected' : '') + '>' + esc(p.nama) + ' (' + esc(p.pemangkuKJ ? 'Pemangku KJ' : /jurutera/i.test(p.peranan) ? 'KJ' : 'KC ' + (cawKod(p.cawangan) || '')) + ')' + (p.adaTtd ? '' : ' - tiada tandatangan') + '</option>').join('');
+  return '<option value="">- pilih -</option>' + urut.map(p => '<option value="' + esc(p.nama) + '"' + (p.nama === sel ? ' selected' : '') + '>' + esc(p.nama) + ' (' + esc(p.pemangkuKJ ? 'Pemangku KJ' : /jurutera/i.test(p.peranan) ? 'KJ' : (/menanggung/i.test(p.peranan) ? 'Menanggung Tugas KC ' : 'KC ') + (cawKod(p.cawangan) || '')) + ')' + (p.adaTtd ? '' : ' - tiada tandatangan') + '</option>').join('');
 }
 // Draf paparan surat (sama dengan format Google Doc yang dijana pelayan)
 function tarikhPenuhMy(ds) { if (!ds) return ''; const p = String(ds).split('-'); return p.length === 3 ? (+p[2]) + ' ' + BULAN_PENUH[+p[1] - 1] + ' ' + p[0] : ds; }
@@ -2763,6 +2766,7 @@ function lukisSurat(k, o) {
   let jw = [];
   if (p && p.pemangkuKJ) jw = ['Pemangku Ketua Jurutera Negeri', 'Bahagian Perkhidmatan Kejuruteraan', 'b.p. Pengarah Kesihatan Negeri', 'Jabatan Kesihatan Negeri Pulau Pinang'];
   else if (p && /ketua jurutera/i.test(p.peranan)) jw = ['Ketua Jurutera Negeri', 'Bahagian Perkhidmatan Kejuruteraan', 'b.p. Pengarah Kesihatan Negeri', 'Jabatan Kesihatan Negeri Pulau Pinang'];
+  else if (p && /menanggung/i.test(p.peranan)) jw = [p.jawatan, 'Menanggung Tugas Ketua Cawangan', p.cawangan, 'Bahagian Perkhidmatan Kejuruteraan', 'Jabatan Kesihatan Negeri Pulau Pinang'].filter(Boolean);
   else if (p) jw = [p.jawatan || 'Ketua Cawangan', p.cawangan, 'Bahagian Perkhidmatan Kejuruteraan', 'Jabatan Kesihatan Negeri Pulau Pinang'].filter(Boolean);
   h += jw.map(l => '<div>' + esc(l) + '</div>').join('');
   const sk = String(k.sk || '').split('\n').filter(l => l.trim());
