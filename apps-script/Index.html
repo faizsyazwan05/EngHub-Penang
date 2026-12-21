@@ -183,6 +183,34 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 .overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;z-index:200;padding:16px}
 .modal{width:100%;max-width:500px;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:22px;max-height:92vh;overflow-y:auto;position:relative;box-shadow:0 20px 50px rgba(0,0,0,.25)}
 .modal.modal-lg{max-width:640px}
+/* V1.9 Surat keluar: borang + draf surat (gaya SEMAK) */
+.modal.modal-surat{max-width:1180px;padding:20px 22px}
+.sk-split{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:18px;align-items:start}
+.sk-form{min-width:0}
+.sk-prev{position:sticky;top:0;background:#eef1f5;border:1px solid var(--border);border-radius:14px;padding:14px;max-height:calc(92vh - 90px);overflow:auto}
+.sk-prev-h{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px}
+.paper{background:#fff;color:#111;box-shadow:0 2px 14px rgba(15,23,42,.14);padding:40px 46px;font-family:Arial,Helvetica,sans-serif;font-size:12.5px;line-height:1.5;max-width:720px;margin:0 auto;min-height:900px}
+.paper .kep{text-align:center;border-bottom:1.5px solid #111;padding-bottom:8px;margin-bottom:12px}
+.paper .kep img{max-height:62px;margin-bottom:4px}
+.paper .kep .k1{font-weight:700;font-size:12px;line-height:1.35}
+.paper .kep .k2{font-size:10px;line-height:1.35}
+.paper .rt{display:grid;grid-template-columns:auto auto;justify-content:end;column-gap:6px;margin-bottom:14px}
+.paper .pn b{display:block}
+.paper .tt{font-weight:700;text-transform:uppercase;text-align:justify;margin:10px 0}
+.paper .np{display:grid;grid-template-columns:28px 1fr;margin-bottom:10px;text-align:justify}
+.paper .p1{margin-bottom:10px;text-align:justify;white-space:pre-wrap}
+.paper .np div{white-space:pre-wrap}
+.paper .mm{font-weight:700;margin-top:10px}
+.paper .sig{height:78px;display:flex;align-items:center;gap:12px;margin:4px 0}
+.paper .sig img.t{max-height:66px;max-width:170px}
+.paper .sig img.c{max-height:76px;max-width:170px;opacity:.92}
+.paper .sig .ph{border:1.5px dashed #c4cad4;color:#9aa3af;font-size:10.5px;padding:14px 18px;border-radius:6px}
+.paper .sk{margin-top:16px;font-size:11.5px}
+.paper .sk div{padding-left:18px}
+.paper .kosong{color:#b0b7c3;font-style:italic}
+.sk-mtab.seg2{display:none}
+@media(max-width:860px){.sk-split{grid-template-columns:1fr}.sk-prev{position:static;max-height:none;padding:8px}.paper{padding:22px 18px;min-height:0;font-size:11.5px}
+ .sk-mtab.seg2{display:inline-flex;margin-bottom:12px}.sk-split.m-form .sk-prev,.sk-split.m-prev .sk-form{display:none}}
 .modal h3{font-size:16.5px;font-weight:800;margin-bottom:14px;padding-right:28px}
 .close-x{position:absolute;top:14px;right:14px;width:32px;height:32px;border:1px solid var(--border);background:var(--surface-2);border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .field{margin-bottom:12px;display:flex;flex-direction:column;gap:5px}
@@ -872,11 +900,13 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 </div></div>
 
 <!-- MODAL: SURAT KELUAR -->
-<div class="overlay hidden" id="keluarModal"><div class="modal" style="max-width:680px">
+<div class="overlay hidden" id="keluarModal"><div class="modal modal-surat">
   <button type="button" class="close-x" onclick="closeModal('keluarModal')"><svg class="ic"><use href="#i-x"/></svg></button>
   <h3 id="skTitle">Surat Keluar Baharu</h3>
   <p class="muted" style="font-size:12px;margin:-4px 0 12px">Surat dijana dalam format rasmi BPKJ (Google Docs). Tandatangan dan cop dimasukkan secara automatik selepas penyemak meluluskan.</p>
   <input type="hidden" id="skId">
+  <div class="sk-mtab seg2"><button type="button" class="btn btn-sm on" id="skMtF" onclick="skMtab('form')">Borang</button><button type="button" class="btn btn-sm" id="skMtP" onclick="skMtab('prev')">Draf surat</button></div>
+  <div class="sk-split m-form" id="skSplit"><div class="sk-form" id="skForm" oninput="lukisDrafSk()" onchange="lukisDrafSk()">
   <div class="row">
     <div class="field"><label>Ruj. Kami</label><input type="text" id="skRuj" placeholder="cth. JKNPP.BPKJ.600-1/2/3 ( )"></div>
     <div class="field"><label>Tarikh</label><input type="date" id="skTarikh"></div>
@@ -897,17 +927,20 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
     <div class="field"><label>Lampiran (pilihan)</label><input type="file" id="skLampiran"><a id="skLampiranLink" class="muted hidden" target="_blank" style="font-size:12px"></a></div>
   </div>
   <label class="ck" style="border:none;padding:2px 0 4px"><input type="checkbox" id="skEmel" checked>Hantar e-mel kepada penyemak (dan kepada saya bila status berubah)</label>
+  </div><div class="sk-prev"><div class="sk-prev-h"><span>Draf paparan surat</span><span id="skPrevNota" style="text-transform:none;font-weight:600"></span></div><div class="paper" id="skPaper"></div></div></div>
   <div class="macts"><button type="button" class="btn btn-danger hidden" id="btnDelSk" onclick="deleteKeluar()">Padam</button><button type="button" class="btn" id="btnSaveSk" onclick="submitKeluar(false)">Simpan Draf</button><button type="button" class="btn btn-primary" id="btnHantarSk" onclick="submitKeluar(true)">Simpan & Hantar untuk Semakan</button></div>
 </div></div>
 
 <!-- MODAL: SEMAK SURAT KELUAR -->
-<div class="overlay hidden" id="semakModal"><div class="modal" style="max-width:560px">
+<div class="overlay hidden" id="semakModal"><div class="modal modal-surat">
   <button type="button" class="close-x" onclick="closeModal('semakModal')"><svg class="ic"><use href="#i-x"/></svg></button>
   <h3>Semakan Surat Keluar</h3>
   <input type="hidden" id="smkId">
+  <div class="sk-split"><div class="sk-form">
   <div id="smkInfo"></div>
   <div class="field"><label>Ulasan (wajib jika dikembalikan)</label><textarea id="smkUlasan" rows="3"></textarea></div>
-  <label class="ck" style="border:none;padding:2px 0 4px"><input type="checkbox" id="smkCop" checked>Sertakan cop rasmi saya</label>
+  <label class="ck" style="border:none;padding:2px 0 4px"><input type="checkbox" id="smkCop" checked onchange="lukisDrafSemak()">Sertakan cop rasmi saya</label>
+  </div><div class="sk-prev"><div class="sk-prev-h"><span id="smkPrevH">Draf surat</span></div><div class="paper" id="smkPaper"></div></div></div>
   <div class="macts"><button type="button" class="btn btn-danger" id="btnSmkBalik" onclick="hantarSemak('Kembalikan')">Kembalikan untuk Pembetulan</button><button type="button" class="btn btn-primary" id="btnSmkLulus" onclick="hantarSemak('Lulus')">Lulus & Tandatangan</button></div>
 </div></div>
 
@@ -2529,6 +2562,50 @@ function penyemakOpts(sel) {
   const urut = L.filter(p => p.cawangan === caw && !/jurutera/i.test(p.peranan)).concat(L.filter(p => /jurutera/i.test(p.peranan)), L.filter(p => p.cawangan !== caw && !/jurutera/i.test(p.peranan)));
   return '<option value="">- pilih -</option>' + urut.map(p => '<option value="' + esc(p.nama) + '"' + (p.nama === sel ? ' selected' : '') + '>' + esc(p.nama) + ' (' + esc(p.pemangkuKJ ? 'Pemangku KJ' : /jurutera/i.test(p.peranan) ? 'KJ' : 'KC ' + (cawKod(p.cawangan) || '')) + ')' + (p.adaTtd ? '' : ' - tiada tandatangan') + '</option>').join('');
 }
+// Draf paparan surat (sama dengan format Google Doc yang dijana pelayan)
+function tarikhPenuhMy(ds) { if (!ds) return ''; const p = String(ds).split('-'); return p.length === 3 ? (+p[2]) + ' ' + BULAN_PENUH[+p[1] - 1] + ' ' + p[0] : ds; }
+function lukisSurat(k, o) {
+  o = o || {};
+  const T = SURAT && SURAT.tetapan || {}, kos = t => '<span class="kosong">' + t + '</span>';
+  const kep = String(T.kepala || '').split('\n');
+  let h = '<div class="kep">' + (T.lakaranLogo ? '<img src="' + esc(T.lakaranLogo) + '" alt=""><br>' : '') + kep.map((l, i) => '<div class="' + (i < 3 ? 'k1' : 'k2') + '">' + esc(l) + '</div>').join('') + '</div>';
+  h += '<div class="rt"><span>Ruj. Kami</span><span>: ' + (k.noRujukan ? esc(k.noRujukan) : '(                    )') + '</span><span>Tarikh</span><span>: ' + esc(tarikhPenuhMy(k.tarikh)) + '</span></div>';
+  const pen = String(k.penerima || '').split('\n').filter(l => l.trim()), al = String(k.alamat || '').split('\n').filter(l => l.trim());
+  h += '<div class="pn">' + (pen.length ? pen.map(l => '<b>' + esc(l) + '</b>').join('') : kos('Nama / jawatan penerima')) + al.map(l => '<div>' + esc(l) + '</div>').join('') + '</div><br>';
+  if (k.up) h += '<div style="margin-bottom:10px">(u.p.: ' + esc(k.up) + ')</div>';
+  h += '<div style="margin-bottom:10px">' + esc(k.salam || 'Tuan/Puan,') + '</div>';
+  h += '<div class="tt">' + (k.perkara ? esc(k.perkara) : kos('PERKARA SURAT')) + '</div>';
+  const per = String(k.isi || '').split(/\n\s*\n/).map(x => x.trim().replace(/^\d{1,2}\.\s+/, '')).filter(Boolean);
+  if (per.length && /^sekian[\s,.]*terima kasih[.\s]*$/i.test(per[per.length - 1])) per.pop();
+  if (!per.length) h += '<div class="p1">' + kos('Isi surat akan dipaparkan di sini. Pisahkan perenggan dengan satu baris kosong; perenggan dinomborkan secara automatik.') + '</div>';
+  else if (per.length === 1) h += '<div class="p1">' + esc(per[0]) + '</div>';
+  else h += per.map((x, i) => '<div class="np"><span>' + (i + 1) + '.</span><div>' + esc(x) + '</div></div>').join('');
+  h += '<div>Sekian, terima kasih.</div><div class="mm">"MALAYSIA MADANI"</div><div style="font-weight:700;margin-bottom:10px">"BERKHIDMAT UNTUK NEGARA"</div><div>Saya yang menjalankan amanah,</div>';
+  h += '<div class="sig">' + (o.ttd ? '<img class="t" src="' + esc(o.ttd) + '" alt="">' + (o.cop ? '<img class="c" src="' + esc(o.cop) + '" alt="">' : '') : '<span class="ph">' + (o.lulus ? 'Tandatangan' : 'Tandatangan & cop dimasukkan selepas diluluskan') + '</span>') + '</div>';
+  const p = ((SURAT && SURAT.penyemak) || []).find(x => x.nama === k.penyemak);
+  h += '<div style="font-weight:700">(' + esc(String(k.penyemak || 'NAMA PENANDATANGAN').toUpperCase()) + ')</div>';
+  let jw = [];
+  if (p && p.pemangkuKJ) jw = ['Pemangku Ketua Jurutera Negeri', 'Bahagian Perkhidmatan Kejuruteraan', 'b.p. Pengarah Kesihatan Negeri', 'Jabatan Kesihatan Negeri Pulau Pinang'];
+  else if (p && /ketua jurutera/i.test(p.peranan)) jw = ['Ketua Jurutera Negeri', 'Bahagian Perkhidmatan Kejuruteraan', 'b.p. Pengarah Kesihatan Negeri', 'Jabatan Kesihatan Negeri Pulau Pinang'];
+  else if (p) jw = [p.jawatan || 'Ketua Cawangan', p.cawangan, 'Bahagian Perkhidmatan Kejuruteraan', 'Jabatan Kesihatan Negeri Pulau Pinang'].filter(Boolean);
+  h += jw.map(l => '<div>' + esc(l) + '</div>').join('');
+  const sk = String(k.sk || '').split('\n').filter(l => l.trim());
+  if (sk.length) h += '<div class="sk">s.k.:' + sk.map(l => '<div>' + esc(l) + '</div>').join('') + '</div>';
+  return h;
+}
+function drafSkSemasa() {
+  return { noRujukan: $('skRuj').value.trim(), tarikh: $('skTarikh').value, penerima: $('skPenerima').value, alamat: $('skAlamat').value, up: $('skUp').value.trim(),
+    salam: $('skSalam').value, perkara: $('skPerkara').value.trim(), isi: $('skIsi').value, sk: $('skSk').value, penyemak: $('skPenyemak').value };
+}
+let _skT = 0;
+function lukisDrafSk() { clearTimeout(_skT); _skT = setTimeout(() => { $('skPaper').innerHTML = lukisSurat(drafSkSemasa()); $('skPrevNota').textContent = 'Dikemas kini ' + new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' }); }, 120); }
+function skMtab(m) { $('skSplit').className = 'sk-split m-' + m; $('skMtF').classList.toggle('on', m === 'form'); $('skMtP').classList.toggle('on', m === 'prev'); if (m === 'prev') lukisDrafSk(); }
+function lukisDrafSemak() {
+  const k = SURAT.keluar.find(x => x.id === $('smkId').value); if (!k) return;
+  const s = SURAT.saya || {};
+  $('smkPaper').innerHTML = lukisSurat(k, { lulus: true, ttd: s.lakaranTtd, cop: $('smkCop').checked ? s.lakaranCop : '' });
+  $('smkPrevH').textContent = s.lakaranTtd ? 'Pratonton jika diluluskan' : 'Draf surat';
+}
 function openKeluar(id) {
   if (!SURAT) return loadSurat();
   const k = id ? SURAT.keluar.find(x => x.id === id) : null;
@@ -2539,6 +2616,7 @@ function openKeluar(id) {
   $('skLampiranLink').classList.toggle('hidden', !(k && k.lampiranUrl)); if (k && k.lampiranUrl) { $('skLampiranLink').href = k.lampiranUrl; $('skLampiranLink').textContent = 'Lampiran sedia ada'; }
   $('btnDelSk').classList.toggle('hidden', !k);
   if (SURAT_SEG !== 'keluar') suratSeg('keluar');
+  skMtab('form'); $('skPaper').innerHTML = lukisSurat(drafSkSemasa());
   showModal('keluarModal');
 }
 function submitKeluar(hantar) {
@@ -2560,6 +2638,7 @@ function openSemak(id) {
   $('smkInfo').innerHTML = '<div class="sr-meta"><b>Perkara</b><span>' + esc(k.perkara) + '</span><b>Kepada</b><span>' + esc(k.penerima).replace(/\n/g, '<br>') + '</span><b>Penyedia</b><span>' + esc(k.penyedia) + '</span>' +
     '<b>Draf</b><span><a target="_blank" href="' + esc(k.docUrl) + '">Buka draf surat (Google Docs)</a>' + (k.lampiranUrl ? ' · <a target="_blank" href="' + esc(k.lampiranUrl) + '">Lampiran</a>' : '') + '</span></div>' +
     (SURAT.saya.lakaranTtd ? '' : '<p style="color:var(--danger);font-size:12.5px;font-weight:700;margin-bottom:10px">Anda belum memuat naik tandatangan. Buka tab Tandatangan & Cop dahulu sebelum meluluskan.</p>');
+  lukisDrafSemak();
   showModal('semakModal');
 }
 function hantarSemak(kep) {

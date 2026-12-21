@@ -1447,7 +1447,7 @@ function _binaDoc_(k, docId, lulus) {
   if (k.up) _p_(b, '(u.p.: ' + k.up + ')', { after: 10 });
   _p_(b, k.salam || 'Tuan/Puan,', { after: 10 });
   _p_(b, String(k.perkara || '').toUpperCase(), { b: true, al: AL.JUSTIFY, after: 10 });
-  const per = String(k.isi || '').split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
+  const per = String(k.isi || '').split(/\n\s*\n/).map(x => x.trim().replace(/^\d{1,2}\.\s+/, '')).filter(Boolean);
   if (per.length && /^sekian[\s,.]*terima kasih[.\s]*$/i.test(per[per.length - 1])) per.pop();
   per.forEach((x, i) => _p_(b, (per.length > 1 ? (i + 1) + '.     ' : '') + x, { al: AL.JUSTIFY, after: 10 }));
   _p_(b, 'Sekian, terima kasih.', { after: 10 });
