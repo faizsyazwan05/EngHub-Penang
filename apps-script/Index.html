@@ -103,7 +103,8 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 .controls{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.controls>*{flex:1;min-width:150px}.controls .auto{flex:0 0 auto}
 .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
 .fc{border:1px solid var(--border);background:var(--surface);padding:7px 13px;border-radius:20px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;color:var(--txt-2)}
-.fc b{margin-left:4px;opacity:.75}.fc.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.fc b{margin-left:4px;opacity:.75}
+.sf-row{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin:10px 0 4px}.sf-ctl{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}.sf-ctl input,.sf-ctl select{padding:8px 12px;border:1px solid var(--border);border-radius:10px;font:inherit;font-size:13px;background:var(--surface);color:var(--txt);min-width:140px}.sf-ctl input{flex:1 1 240px;width:auto;min-width:200px}.sf-ctl select{width:auto;flex:0 0 auto}.sf-ctl .muted{align-self:center;font-size:12px}.fc.on{background:var(--brand);color:#fff;border-color:var(--brand)}
 
 /* Badge & Tag */
 .badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;display:inline-block;white-space:nowrap}
@@ -818,6 +819,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
           <button type="button" data-s="keluar" onclick="suratSeg('keluar')">Surat Keluar <span class="cnt" id="cntKeluar"></span></button>
           <button type="button" data-s="ttd" onclick="suratSeg('ttd')">Tandatangan & Cop</button>
         </div>
+        <div id="suratFilter"></div>
         <div class="card" id="suratBody"><div class="empty">Memuatkan...</div></div>
       </section>
 
@@ -2764,19 +2766,63 @@ function suratPerlu() {
   return SURAT.keluar.filter(k => k.penyemak === me && k.status === 'Menunggu Semakan').length +
     SURAT.masuk.filter(m => (m.cawangan.indexOf(myCaw()) > -1 || m.pegawai.indexOf(me) > -1) && m.status === 'Diagihkan').length;
 }
+const SF = { masuk: { q: '', caw: 'Semua', st: 'Semua', pap: 'Semua', bln: 'Semua' }, keluar: { q: '', caw: 'Semua', st: 'Semua', pap: 'Semua', bln: 'Semua', jenis: 'Semua' } };
+function sfSet(k, v) { SF[SURAT_SEG][k] = v; renderSurat(); }
+function sfReset() { const f = SF[SURAT_SEG]; Object.keys(f).forEach(k => f[k] = k === 'q' ? '' : 'Semua'); renderSurat(); }
+function sfLulus(x, masuk) {
+  const f = SF[masuk ? 'masuk' : 'keluar'], me = CURRENT_USER.nama, td = todayStr();
+  const caws = masuk ? x.cawangan : [x.cawangan];
+  if (f.caw !== 'Semua' && caws.indexOf(f.caw) < 0) return false;
+  if (f.st !== 'Semua' && x.status !== f.st) return false;
+  const tkh = (masuk ? x.tarikhTerima : x.tarikh) || '';
+  if (f.bln !== 'Semua' && tkh.slice(0, 7) !== f.bln) return false;
+  if (!masuk && f.jenis !== 'Semua' && (x.jenis || 'Surat') !== f.jenis) return false;
+  if (f.pap !== 'Semua') {
+    if (masuk && f.pap === 'saya' && !(x.pegawai.indexOf(me) > -1 || x.cawangan.indexOf(myCaw()) > -1)) return false;
+    if (masuk && f.pap === 'lewat' && !(x.tarikhAkhir && x.tarikhAkhir < td && x.status !== 'Selesai')) return false;
+    if (masuk && f.pap === 'aktif' && x.status === 'Selesai') return false;
+    if (!masuk && f.pap === 'sedia' && x.penyedia !== me) return false;
+    if (!masuk && f.pap === 'semak' && !(x.penyemak === me && x.status === 'Menunggu Semakan')) return false;
+  }
+  if (f.q) {
+    const t = (masuk ? [x.perkara, x.daripada, x.noRujukan, x.arahanKJ, x.pegawai.join(' ')] : [x.perkara, x.penerima, x.noRujukan, x.penyedia, x.penyemak]).join(' ').toLowerCase();
+    if (f.q.toLowerCase().split(/\s+/).some(w => w && t.indexOf(w) < 0)) return false;
+  }
+  return true;
+}
+function renderSuratFilter(list, masuk, n) {
+  const f = SF[masuk ? 'masuk' : 'keluar'];
+  const cawAda = CAWANGAN.map(c => c.nama).filter(c => list.some(x => (masuk ? x.cawangan : [x.cawangan]).indexOf(c) > -1));
+  const kira = c => list.filter(x => (masuk ? x.cawangan : [x.cawangan]).indexOf(c) > -1).length;
+  const sts = masuk ? ['Baharu', 'Diagihkan', 'Dalam Tindakan', 'Selesai'] : ['Draf', 'Menunggu Semakan', 'Dikembalikan', 'Diluluskan'];
+  const blns = Array.from(new Set(list.map(x => ((masuk ? x.tarikhTerima : x.tarikh) || '').slice(0, 7)).filter(Boolean))).sort().reverse();
+  const opt = (k, arr, label) => '<select onchange="sfSet(\'' + k + '\', this.value)" title="' + label + '"><option value="Semua">' + label + '</option>' + arr.map(a => '<option value="' + esc(a[0]) + '"' + (f[k] === a[0] ? ' selected' : '') + '>' + esc(a[1]) + '</option>').join('') + '</select>';
+  const pap = masuk ? [['saya', 'Untuk tindakan saya / cawangan saya'], ['aktif', 'Belum selesai'], ['lewat', 'Lewat tarikh akhir']] : [['sedia', 'Saya sediakan'], ['semak', 'Menunggu semakan saya']];
+  const aktif = Object.keys(f).some(k => k === 'q' ? f.q : f[k] !== 'Semua');
+  $('suratFilter').innerHTML = '<div class="sf-row">' + ['Semua'].concat(cawAda).map(c => '<button type="button" class="fc' + (f.caw === c ? ' on' : '') + '" data-c="' + esc(c) + '" onclick="sfSet(\'caw\', this.dataset.c)">' + esc(c === 'Semua' ? 'Semua Cawangan' : (cawKod(c) || c)) + '<b>' + (c === 'Semua' ? list.length : kira(c)) + '</b></button>').join('') + '</div>' +
+    '<div class="sf-ctl"><input type="search" id="sfQ" placeholder="Cari perkara, ' + (masuk ? 'pengirim' : 'penerima') + ', no. rujukan..." value="' + esc(f.q) + '" oninput="SF[SURAT_SEG].q=this.value;clearTimeout(window.__sfT);window.__sfT=setTimeout(()=>{renderSurat();const q=$(\'sfQ\');q.focus();q.setSelectionRange(q.value.length,q.value.length);},250)">' +
+    opt('st', sts.map(x => [x, x]), 'Semua Status') + opt('pap', pap, 'Semua Surat') +
+    (masuk ? '' : opt('jenis', [['Surat', 'Surat rasmi'], ['Memo', 'Memo dalaman']], 'Semua Jenis')) +
+    opt('bln', blns.map(b => [b, BULAN_PENUH[+b.slice(5) - 1] + ' ' + b.slice(0, 4)]), 'Semua Bulan') +
+    '<span class="muted">' + n + ' daripada ' + list.length + '</span>' + (aktif ? '<button type="button" class="btn btn-sm" onclick="sfReset()">Kosongkan penapis</button>' : '') + '</div>';
+}
 function renderSurat() {
   if (!SURAT) return;
   const n = suratPerlu(); $('suratBadge').textContent = n; $('suratBadge').classList.toggle('hidden', !n);
   $('cntMasuk').textContent = '(' + SURAT.masuk.length + ')'; $('cntKeluar').textContent = '(' + SURAT.keluar.length + ')';
   const me = CURRENT_USER.nama;
+  if (SURAT_SEG !== 'masuk' && SURAT_SEG !== 'keluar') $('suratFilter').innerHTML = '';
   if (SURAT_SEG === 'masuk') {
-    $('suratBody').innerHTML = SURAT.masuk.length ? '<div class="list">' + SURAT.masuk.map(m =>
+    const ML = SURAT.masuk.filter(m => sfLulus(m, true));
+    if (SURAT.masuk.length) renderSuratFilter(SURAT.masuk, true, ML.length); else $('suratFilter').innerHTML = '';
+    $('suratBody').innerHTML = !SURAT.masuk.length ? '<div class="empty">' + (SURAT.bolehDaftar ? 'Tiada surat masuk lagi. Tekan <b>+ Daftar Surat Masuk</b>.' : 'Tiada surat masuk untuk cawangan anda.') + '</div>' : !ML.length ? '<div class="empty">Tiada surat masuk yang sepadan dengan penapis.</div>' : '<div class="list">' + ML.map(m =>
       '<div class="item" style="cursor:pointer" onclick="openMasuk(\'' + esc(m.id) + '\')"><div class="item-l"><div class="item-t">' + esc(m.perkara) + ' ' + stBadge(m.status) + '</div>' +
       '<div class="item-s"><span>' + esc(m.daripada) + '</span>' + (m.noRujukan ? '<span>' + esc(m.noRujukan) + '</span>' : '') + '<span>Terima: ' + fmtDate(m.tarikhTerima) + '</span>' + (m.tarikhAkhir ? '<span' + (m.status !== 'Selesai' && m.tarikhAkhir < todayStr() ? ' style="color:var(--danger);font-weight:700"' : '') + '>Tarikh akhir: ' + fmtDate(m.tarikhAkhir) + '</span>' : '') + '</div></div>' +
-      '<div style="display:flex;gap:4px;flex-wrap:wrap">' + m.cawangan.map(cawBadge).join('') + '</div></div>').join('') + '</div>'
-      : '<div class="empty">' + (SURAT.bolehDaftar ? 'Tiada surat masuk lagi. Tekan <b>+ Daftar Surat Masuk</b>.' : 'Tiada surat masuk untuk cawangan anda.') + '</div>';
+      '<div style="display:flex;gap:4px;flex-wrap:wrap">' + m.cawangan.map(cawBadge).join('') + '</div></div>').join('') + '</div>';
   } else if (SURAT_SEG === 'keluar') {
-    $('suratBody').innerHTML = SURAT.keluar.length ? '<div class="list">' + SURAT.keluar.map(k => {
+    const KL = SURAT.keluar.filter(k => sfLulus(k, false));
+    if (SURAT.keluar.length) renderSuratFilter(SURAT.keluar, false, KL.length); else $('suratFilter').innerHTML = '';
+    $('suratBody').innerHTML = !SURAT.keluar.length ? '<div class="empty">Tiada surat keluar lagi. Tekan <b>+ Surat Keluar</b> untuk menyediakan surat dalam format rasmi.</div>' : !KL.length ? '<div class="empty">Tiada surat keluar yang sepadan dengan penapis.</div>' : '<div class="list">' + KL.map(k => {
       const acts = [];
       if (k.docUrl) acts.push('<a class="btn btn-sm" target="_blank" href="' + esc(k.docUrl) + '">' + (k.status === 'Diluluskan' ? 'Doc' : 'Draf') + '</a>');
       if (k.pdfUrl) acts.push('<a class="btn btn-sm btn-primary" target="_blank" href="' + esc(k.pdfUrl) + '">PDF</a>');
@@ -2787,7 +2833,7 @@ function renderSurat() {
         '<div class="item-s"><span>Kepada: ' + esc(String(k.penerima).split('\n')[0]) + '</span><span>Penyedia: ' + esc(shortName(k.penyedia)) + '</span>' + (k.penyemak ? '<span>Penyemak: ' + esc(shortName(k.penyemak)) + '</span>' : '') + (k.noRujukan ? '<span>' + esc(k.noRujukan) + '</span>' : '') + '</div>' +
         (k.ulasan ? '<div class="item-s" style="color:' + (k.status === 'Dikembalikan' ? 'var(--danger)' : 'var(--txt-2)') + '">Ulasan: ' + esc(k.ulasan) + '</div>' : '') + '</div>' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' + cawBadge(k.cawangan) + acts.join('') + '</div></div>';
-    }).join('') + '</div>' : '<div class="empty">Tiada surat keluar lagi. Tekan <b>+ Surat Keluar</b> untuk menyediakan surat dalam format rasmi.</div>';
+    }).join('') + '</div>';
   } else renderTtd();
 }
 function bacaFail(input, maxMB) {
