@@ -2843,12 +2843,22 @@ function loadSurat(senyap) {
   }).withFailureHandler(e => { $('suratBody').innerHTML = '<div class="empty">Ralat: ' + esc(e.message || e) + '</div>'; }).getSurat(tok());
 }
 function suratSeg(s) { SURAT_SEG = s; document.querySelectorAll('#suratSeg button').forEach(b => b.classList.toggle('active', b.dataset.s === s)); renderSurat(); }
+// Surat yang sudah dibuka oleh pengguna ini (disimpan dalam pelayar) tidak dikira lagi pada tanda menu Surat.
+function suratDilihat() { try { return JSON.parse(localStorage.getItem('enghub_surat_dilihat') || '{}'); } catch (e) { return {}; } }
+function tandaSuratDilihat(id, status) {
+  if (!id) return; const d = suratDilihat(); d[id] = status || 1;
+  const k = Object.keys(d); if (k.length > 300) k.slice(0, k.length - 300).forEach(x => delete d[x]);
+  localStorage.setItem('enghub_surat_dilihat', JSON.stringify(d)); kemasSuratBadge();
+}
 function suratPerlu() {
   if (!SURAT) return 0;
-  const me = CURRENT_USER.nama;
-  return SURAT.keluar.filter(k => k.penyemak === me && k.status === 'Menunggu Semakan').length +
-    SURAT.masuk.filter(m => (m.cawangan.indexOf(myCaw()) > -1 || m.pegawai.indexOf(me) > -1) && m.status === 'Diagihkan').length;
+  const me = CURRENT_USER.nama, d = suratDilihat();
+  // Dikira semula jika status berubah selepas dilihat (cth. dikembalikan untuk semakan semula).
+  const baru = x => d[x.id] !== x.status && d[x.id] !== 1;
+  return SURAT.keluar.filter(k => k.penyemak === me && k.status === 'Menunggu Semakan' && baru(k)).length +
+    SURAT.masuk.filter(m => (m.cawangan.indexOf(myCaw()) > -1 || m.pegawai.indexOf(me) > -1) && m.status === 'Diagihkan' && baru(m)).length;
 }
+function kemasSuratBadge() { const n = suratPerlu(); $('suratBadge').textContent = n; $('suratBadge').classList.toggle('hidden', !n); }
 const SF = { masuk: { q: '', caw: 'Semua', st: 'Semua', pap: 'Semua', bln: 'Semua' }, keluar: { q: '', caw: 'Semua', st: 'Semua', pap: 'Semua', bln: 'Semua', jenis: 'Semua' } };
 function sfSet(k, v) { SF[SURAT_SEG][k] = v; renderSurat(); }
 function sfReset() { const f = SF[SURAT_SEG]; Object.keys(f).forEach(k => f[k] = k === 'q' ? '' : 'Semua'); renderSurat(); }
@@ -2891,7 +2901,7 @@ function renderSuratFilter(list, masuk, n) {
 }
 function renderSurat() {
   if (!SURAT) return;
-  const n = suratPerlu(); $('suratBadge').textContent = n; $('suratBadge').classList.toggle('hidden', !n);
+  kemasSuratBadge();
   $('cntMasuk').textContent = '(' + SURAT.masuk.length + ')'; $('cntKeluar').textContent = '(' + SURAT.keluar.length + ')';
   const me = CURRENT_USER.nama;
   if (SURAT_SEG !== 'masuk' && SURAT_SEG !== 'keluar') $('suratFilter').innerHTML = '';
@@ -2940,6 +2950,7 @@ function isiOleh(nilai) {
 }
 function openMasuk(id) {
   bacaNotifRef(id);
+  if (id && SURAT) { const x = SURAT.masuk.find(m => m.id === id); if (x) tandaSuratDilihat(id, x.status); }
   const m = id ? SURAT.masuk.find(x => x.id === id) : null, edit = SURAT.bolehDaftar;
   $('smId').value = m ? m.id : '';
   $('smTitle').textContent = m ? 'Surat Masuk' : 'Daftar Surat Masuk';
@@ -3125,6 +3136,7 @@ function submitKeluar(hantar) {
 function deleteKeluar() { if (confirm('Padam surat keluar ini?')) gs('deleteSuratKeluar', [tok(), $('skId').value], () => { closeModal('keluarModal'); loadSurat(true); }, $('btnDelSk')); }
 function openSemak(id) {
   bacaNotifRef(id);
+  if (SURAT) { const x = SURAT.keluar.find(k => k.id === id); if (x) tandaSuratDilihat(id, x.status); }
   const k = SURAT.keluar.find(x => x.id === id); if (!k) return;
   $('smkId').value = id; $('smkUlasan').value = '';
   $('smkCop').checked = true; $('smkCop').parentElement.classList.toggle('hidden', !SURAT.saya.lakaranCop);
