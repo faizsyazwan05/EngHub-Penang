@@ -1190,7 +1190,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 <div class="overlay hidden" id="notifModal" onclick="if(event.target===this)closeModal('notifModal')"><div class="modal">
   <button type="button" class="close-x" onclick="closeModal('notifModal')"><svg class="ic"><use href="#i-x"/></svg></button>
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding-right:32px">
-    <h3 style="margin:0">Notifikasi</h3><button type="button" class="btn btn-sm" onclick="markAllNotif()">Baca semua</button>
+    <h3 style="margin:0">Notifikasi</h3><div style="display:flex;gap:6px"><button type="button" class="btn btn-sm" onclick="markAllNotif()">Baca semua</button><button type="button" class="btn btn-sm" onclick="buangSemuaNotif()">Kosongkan semua</button></div>
   </div>
   <div id="notifBody" class="list"></div>
 </div></div>
@@ -2570,7 +2570,8 @@ function updateBell() {
 function openNotif() {
   const L = DATA.notif || [];
   $('notifBody').innerHTML = L.length ? L.map(n => '<div class="item ntf" onclick="klikNotif(\'' + esc(n.id) + '\')" style="' + (n.dibaca ? 'opacity:.65' : 'border-left:3px solid var(--brand)') + '"><div class="item-l"><div class="item-t">' + esc(n.tajuk) + '</div><div class="item-s">' + esc(n.mesej) + '</div>' +
-    (n.dicipta ? '<div class="item-s" style="font-size:11px">' + esc(masaLalu(n.dicipta)) + '</div>' : '') + '</div>' + (n.tab ? '<span style="color:var(--txt-2);transform:rotate(-90deg);display:inline-flex">' + ic('chev') + '</span>' : '') + '</div>').join('') : '<div class="empty">Tiada notifikasi.</div>';
+    (n.dicipta ? '<div class="item-s" style="font-size:11px">' + esc(masaLalu(n.dicipta)) + '</div>' : '') + '</div>' + (n.tab ? '<span style="color:var(--txt-2);transform:rotate(-90deg);display:inline-flex">' + ic('chev') + '</span>' : '') +
+    '<button type="button" class="btn btn-sm btn-ico" title="Buang notifikasi" style="flex:none;margin-left:6px" onclick="event.stopPropagation();buangNotif(\'' + esc(n.id) + '\')">' + ic('x') + '</button></div>').join('') : '<div class="empty">Tiada notifikasi.</div>';
   showModal('notifModal');
 }
 function masaLalu(t) {
@@ -2634,6 +2635,15 @@ function pergiSurat() {
   if (typeof sfReset === 'function') sfReset();
   bacaNotifRef(ref);
   if (k.penyemak === CURRENT_USER.nama && k.status === 'Menunggu Semakan') openSemak(ref); else flashRef(ref);
+}
+function buangNotif(id) {
+  DATA.notif = (DATA.notif || []).filter(n => n.id !== id); updateBell(); openNotif();
+  google.script.run.withFailureHandler(() => {}).buangNotif(CURRENT_USER.nama, [id]);
+}
+function buangSemuaNotif() {
+  if (!(DATA.notif || []).length) return;
+  DATA.notif = []; updateBell(); openNotif();
+  gs('buangNotif', [CURRENT_USER.nama, 'all']);
 }
 function markAllNotif() {
   (DATA.notif || []).forEach(n => n.dibaca = true); updateBell(); openNotif();
