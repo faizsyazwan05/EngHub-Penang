@@ -434,7 +434,7 @@ function _getNotif_(nama) {
   const out = [];
   for (let i = vals.length - 1; i >= 0 && out.length < 60; i--) {
     const r = vals[i];
-    if (r[1] !== nama) continue;
+    if (r[1] !== nama || r[8] === 'X') continue; // X = dibuang oleh pengguna
     out.push({ id: r[0], jenis: r[2], tajuk: r[3], mesej: r[4], tab: r[5], rujukan: r[6], dicipta: r[7], dibaca: r[8] === 'Y' });
   }
   return out;
@@ -448,7 +448,21 @@ function markNotifRead(nama, ids) {
     const v = sh.getRange(start, 1, n, NOTIF_HEADERS.length).getValues();
     const set = ids === 'all' ? null : new Set(ids || []);
     let changed = false;
-    const col = v.map(r => { if (r[1] === nama && r[8] !== 'Y' && (set === null || set.has(r[0]))) { changed = true; return ['Y']; } return [r[8]]; });
+    const col = v.map(r => { if (r[1] === nama && !r[8] && (set === null || set.has(r[0]))) { changed = true; return ['Y']; } return [r[8]]; });
+    if (changed) sh.getRange(start, 9, n, 1).setValues(col);
+    return { success: true };
+  });
+}
+// Buang (pangkah) notifikasi daripada senarai pengguna: ids = senarai id atau 'all'.
+function buangNotif(nama, ids) {
+  return _withLock_(() => {
+    const sh = _sheet_(SHEETS.NOTIF); if (!sh) return { success: true };
+    const lr = sh.getLastRow(); if (lr < 2) return { success: true };
+    const start = Math.max(2, lr - 399), n = lr - start + 1;
+    const v = sh.getRange(start, 1, n, NOTIF_HEADERS.length).getValues();
+    const set = ids === 'all' ? null : new Set(ids || []);
+    let changed = false;
+    const col = v.map(r => { if (r[1] === nama && r[8] !== 'X' && (set === null || set.has(r[0]))) { changed = true; return ['X']; } return [r[8]]; });
     if (changed) sh.getRange(start, 9, n, 1).setValues(col);
     return { success: true };
   });
