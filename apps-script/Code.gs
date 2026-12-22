@@ -504,7 +504,7 @@ function _atasanRingkas_(r) {
   return r.jawatan + ' · ' + r.sebab + ' · ' + tarikhTxt + (r.pemangku ? ' · Pemangku: ' + r.pemangku : '');
 }
 function _semuaPegawaiNama_() { return _table_(_sheet_(SHEETS.PEGAWAI)).rows.map(_mapPegawai_).map(p => p.nama).filter(Boolean); }
-function _atasanEmail_(r, tindakan) {
+function _atasanEmail_(r, tindakan, dari) {
   try {
     const emails = Array.from(new Set(_table_(_sheet_(SHEETS.PEGAWAI)).rows.map(_mapPegawai_).map(p => p.email).filter(e => e && e.indexOf('@') > -1)));
     if (!emails.length) return;
@@ -513,7 +513,7 @@ function _atasanEmail_(r, tindakan) {
     const msg = 'Salam Sejahtera,\n\nMakluman ' + tindakan + ' pengurusan atasan:\n\nJawatan: ' + r.jawatan + '\nSebab: ' + r.sebab +
       '\nTarikh: ' + tarikhTxt + '\nPegawai Pemangku: ' + (r.pemangku || '-') +
       (r.catatan ? '\nCatatan: ' + r.catatan : '') + '\n\nMakluman ini dimasukkan melalui ' + APP_NAME + '.\n\nTerima kasih.';
-    MailApp.sendEmail({ bcc: emails.join(','), subject: 'Makluman: ' + r.jawatan + ' – ' + r.sebab + ' (' + _fmtDate_(r.tarikhMula) + ')', body: msg, name: APP_NAME });
+    _mel_({ bcc: emails.join(','), subject: 'Makluman: ' + r.jawatan + ' – ' + r.sebab + ' (' + _fmtDate_(r.tarikhMula) + ')', body: msg }, dari);
   } catch (e) { console.error('Emel pengurusan atasan gagal: ' + e.message); }
 }
 function addPengurusan(d) {
@@ -523,7 +523,7 @@ function addPengurusan(d) {
     _appendObj_(sh, { id: _newId_('ATS'), jawatan: d.jawatan, sebab: d.sebab, tarikhmula: d.tarikhMula, tarikhtamat: d.tarikhTamat || d.tarikhMula, pemangku: String(d.pemangku || '').trim().slice(0, 120), catatan: String(d.catatan || '').trim().slice(0, 200), dicipta: new Date().toISOString(), diciptaoleh: d.editor || '' });
     const out = _mapAtasan_(_rowObj_(sh, sh.getLastRow()));
     _notify_(_semuaPegawaiNama_(), 'atasan', 'Pengurusan atasan: ' + out.sebab, _atasanRingkas_(out), 'tab1', out.id, d.editor);
-    if (d.sendEmail) _atasanEmail_(out, 'baharu');
+    if (d.sendEmail) _atasanEmail_(out, 'baharu', d.editor);
     return { success: true, atasan: out, message: d.sendEmail ? 'Disimpan & e-mel dihantar.' : 'Disimpan.' };
   });
 }
@@ -535,7 +535,7 @@ function editPengurusan(d) {
     _writeFields_(sh, row, { jawatan: d.jawatan, sebab: d.sebab, tarikhmula: d.tarikhMula, tarikhtamat: d.tarikhTamat || d.tarikhMula, pemangku: String(d.pemangku || '').trim().slice(0, 120), catatan: String(d.catatan || '').trim().slice(0, 200) });
     const out = _mapAtasan_(_rowObj_(sh, row));
     _notify_(_semuaPegawaiNama_(), 'atasan', 'Pengurusan atasan dikemas kini', _atasanRingkas_(out), 'tab1', out.id, d.editor);
-    if (d.sendEmail) _atasanEmail_(out, 'kemas kini');
+    if (d.sendEmail) _atasanEmail_(out, 'kemas kini', d.editor);
     return { success: true, atasan: out, message: d.sendEmail ? 'Dikemas kini & e-mel dihantar.' : 'Dikemas kini.' };
   });
 }
@@ -567,8 +567,8 @@ function addNewTask(d) {
       try {
         const peg = _table_(_sheet_(SHEETS.PEGAWAI)).rows.map(_mapPegawai_).find(p => p.nama === rec.assignee);
         if (peg && peg.email && peg.email.indexOf('@') > -1) {
-          MailApp.sendEmail(peg.email, 'Tugasan Baharu ' + APP_NAME + ': ' + rec.namatask,
-            'Salam Sejahtera,\n\nAnda menerima tugasan baharu daripada ' + rec.dicadangoleh + ':\n\nTugasan: ' + rec.namatask + '\nSumber: ' + rec.sumber + '\nDeadline: ' + _fmtDate_(rec.deadline) + '\nKeutamaan: ' + rec.keutamaan + '\n\nSila log masuk ke ' + APP_NAME + '.\n\nTerima kasih.');
+          _mel_({ to: peg.email, subject: 'Tugasan Baharu ' + APP_NAME + ': ' + rec.namatask,
+            body: 'Salam Sejahtera,\n\nAnda menerima tugasan baharu daripada ' + rec.dicadangoleh + ':\n\nTugasan: ' + rec.namatask + '\nSumber: ' + rec.sumber + '\nDeadline: ' + _fmtDate_(rec.deadline) + '\nKeutamaan: ' + rec.keutamaan + '\n\nSila log masuk ke ' + APP_NAME + '.\n\nTerima kasih.' }, rec.dicadangoleh);
         }
       } catch (e) { console.error('Emel tugasan gagal: ' + e.message); }
     }
@@ -628,12 +628,11 @@ function sendMeetingEmails(jenis, aktiviti, tarikh, tarikhTamat, masa, lokasi, p
     if (!emails.length) return;
     const jn = jenis || 'Program';
     const tTxt = (tarikhTamat && tarikhTamat !== tarikh) ? _fmtDate_(tarikh) + ' hingga ' + _fmtDate_(tarikhTamat) : _fmtDate_(tarikh);
-    MailApp.sendEmail({
+    _mel_({
       bcc: emails.join(','),
       subject: 'Jemputan ' + jn + ' ' + APP_NAME + ': ' + aktiviti,
-      body: 'Salam Sejahtera,\n\nAnda dijemput ke program berikut:\n\nJenis: ' + jn + '\nAktiviti: ' + aktiviti + '\nTarikh: ' + tTxt + '\nMasa: ' + (masa || '-') + '\nLokasi: ' + (lokasi || '-') + '\nOleh: ' + pencipta + '\n\nSila log masuk ke ' + APP_NAME + ' untuk membuat RSVP.\n\nTerima kasih.',
-      name: APP_NAME
-    });
+      body: 'Salam Sejahtera,\n\nAnda dijemput ke program berikut:\n\nJenis: ' + jn + '\nAktiviti: ' + aktiviti + '\nTarikh: ' + tTxt + '\nMasa: ' + (masa || '-') + '\nLokasi: ' + (lokasi || '-') + '\nOleh: ' + pencipta + '\n\nSila log masuk ke ' + APP_NAME + ' untuk membuat RSVP.\n\nTerima kasih.'
+    }, pencipta);
   } catch (e) { console.error('Emel program gagal: ' + e.message); }
 }
 function addNewMeeting(d) {
@@ -786,12 +785,11 @@ function updateMovement(m) {
       emails = Array.from(new Set(emails.filter(e => e && e.indexOf('@') > -1)));
       if (emails.length) {
         try {
-          MailApp.sendEmail({
+          _mel_({
             bcc: emails.join(','),
             subject: 'Makluman Pergerakan ' + APP_NAME + ': ' + m.namaPegawai + ' - ' + m.status,
-            body: 'Salam Sejahtera,\n\nMakluman status pergerakan pegawai:\n\nNama: ' + m.namaPegawai + '\nCawangan: ' + caw + '\nStatus: ' + m.status + '\nCatatan: ' + (m.catatan || '-') + '\n\nDirekodkan melalui ' + APP_NAME + '.',
-            name: APP_NAME
-          });
+            body: 'Salam Sejahtera,\n\nMakluman status pergerakan pegawai:\n\nNama: ' + m.namaPegawai + '\nCawangan: ' + caw + '\nStatus: ' + m.status + '\nCatatan: ' + (m.catatan || '-') + '\n\nDirekodkan melalui ' + APP_NAME + '.'
+          }, m.editor);
         } catch (e) { console.error('Emel pergerakan gagal: ' + e.message); }
       }
     }
@@ -965,7 +963,7 @@ function kirimRingkasanPagi(onlyEmail) {
     add('Planner Hari Ini', planner.filter(x => x.namaPegawai === p.nama && x.tarikhMula <= td && x.tarikhTamat >= td).map(x => x.catatan + (x.masa ? ' · ' + x.masa : '')));
     if (!secs.length) return;
     const body = 'Salam ' + p.nama + ',\n\nRingkasan ' + APP_NAME + ' (' + tajukHari + '):\n\n' + secs.map(s => s.t.toUpperCase() + '\n' + s.l.map(x => ' - ' + x).join('\n')).join('\n\n') + (url ? '\n\nBuka Portal: ' + url : '');
-    try { MailApp.sendEmail({ to: p.email, subject: APP_NAME + ': Ringkasan ' + tajukHari, body: body, name: APP_NAME }); sent++; } catch (e) {}
+    try { _mel_({ to: p.email, subject: APP_NAME + ': Ringkasan ' + tajukHari, body: body }, ''); sent++; } catch (e) {}
   });
   return sent;
 }
@@ -1149,8 +1147,8 @@ function saveGantiKJ(token, d) {
     _notify_([nama].concat(kj ? [kj] : []), 'gantikj', tajuk, mesej, 'tab1', id, me);
     if (d.emel !== false) {
       _hantarEmel_([nama], 'Anda dilantik menggantikan tugas Ketua Jurutera (' + tarikhTxt + ')',
-        'Anda telah ditetapkan untuk menggantikan tugas Ketua Jurutera Negeri' + (kj ? ' (' + kj + ')' : '') + '.\n\nTarikh: ' + tarikhTxt + '\nSebab: ' + rec.sebab + (rec.catatan ? '\nCatatan: ' + rec.catatan : '') + '\nDitetapkan oleh: ' + me + '\n\nSepanjang tempoh ini anda akan tersenarai sebagai penyemak surat keluar (Pemangku Ketua Jurutera). Pastikan tandatangan anda telah dimuat naik dalam EngHub (Surat > Tandatangan & Cop).');
-      if (lamaNama && lamaNama !== nama) _hantarEmel_([lamaNama], 'Pembatalan penggantian tugas Ketua Jurutera', 'Penggantian tugas Ketua Jurutera pada ' + tarikhTxt + ' kini diserahkan kepada ' + nama + '. Anda tidak lagi perlu menggantikan tugas pada tarikh tersebut.');
+        'Anda telah ditetapkan untuk menggantikan tugas Ketua Jurutera Negeri' + (kj ? ' (' + kj + ')' : '') + '.\n\nTarikh: ' + tarikhTxt + '\nSebab: ' + rec.sebab + (rec.catatan ? '\nCatatan: ' + rec.catatan : '') + '\nDitetapkan oleh: ' + me + '\n\nSepanjang tempoh ini anda akan tersenarai sebagai penyemak surat keluar (Pemangku Ketua Jurutera). Pastikan tandatangan anda telah dimuat naik dalam EngHub (Surat > Tandatangan & Cop).', _validNama_(s.f.nama));
+      if (lamaNama && lamaNama !== nama) _hantarEmel_([lamaNama], 'Pembatalan penggantian tugas Ketua Jurutera', 'Penggantian tugas Ketua Jurutera pada ' + tarikhTxt + ' kini diserahkan kepada ' + nama + '. Anda tidak lagi perlu menggantikan tugas pada tarikh tersebut.', _validNama_(s.f.nama));
     }
     return { success: true, gantiKJ: _senaraiGantiKJ_() };
   });
@@ -1165,7 +1163,7 @@ function deleteGantiKJ(token, id) {
     sh.deleteRow(row);
     const tarikhTxt = mula === tamat ? _fmtDate_(mula) : _fmtDate_(mula) + ' hingga ' + _fmtDate_(tamat);
     _notify_([nama], 'gantikj', 'Penggantian tugas KJ dibatalkan', 'Penggantian tugas Ketua Jurutera pada ' + tarikhTxt + ' telah dibatalkan.', 'tab1', id, _validNama_(s.f.nama));
-    _hantarEmel_([nama], 'Pembatalan penggantian tugas Ketua Jurutera', 'Penggantian tugas Ketua Jurutera pada ' + tarikhTxt + ' telah dibatalkan.');
+    _hantarEmel_([nama], 'Pembatalan penggantian tugas Ketua Jurutera', 'Penggantian tugas Ketua Jurutera pada ' + tarikhTxt + ' telah dibatalkan.', _validNama_(s.f.nama));
     return { success: true, gantiKJ: _senaraiGantiKJ_() };
   });
 }
@@ -1476,11 +1474,20 @@ function _penyemakList_() {
 }
 function _ketuaCawangan_(caw) { return _pegawaiSemua_().filter(p => /ketua (cawangan|unit)/i.test(String(p.peranan || '')) && _normCaw_(p.cawangan) === caw).map(p => _validNama_(p.nama)); }
 function _emelNama_(nama) { const p = _pegawaiSemua_().find(x => _validNama_(x.nama) === nama); return p ? String(p.email || '').trim() : ''; }
-function _hantarEmel_(namaList, subjek, badan) {
+// Hantar e-mel bagi pihak pegawai yang membuat tindakan: nama penghantar = nama pegawai,
+// alamat no-reply domain (jika dibenarkan Workspace), balasan terus ke e-mel pegawai tersebut.
+function _mel_(o, dari) {
+  const nm = _validNama_(dari || ''), em = nm ? _emelNama_(nm) : '';
+  o.name = nm ? nm + ' · ' + APP_NAME : APP_NAME;
+  if (em && em.indexOf('@') > -1) o.replyTo = em;
+  try { MailApp.sendEmail(Object.assign({}, o, { noReply: true })); }
+  catch (e) { MailApp.sendEmail(o); }
+}
+function _hantarEmel_(namaList, subjek, badan, dari) {
   let url = ''; try { url = ScriptApp.getService().getUrl(); } catch (e) {}
   namaList.forEach(n => {
     const em = _emelNama_(n); if (!em || em.indexOf('@') < 0) return;
-    try { MailApp.sendEmail({ to: em, subject: APP_NAME + ': ' + subjek, body: 'Salam ' + n + ',\n\n' + badan + (url ? '\n\nBuka EngHub: ' + url : '') + '\n\n(E-mel automatik EngHub Penang)', name: APP_NAME }); } catch (e) {}
+    try { _mel_({ to: em, subject: APP_NAME + ': ' + subjek, body: 'Salam ' + n + ',\n\n' + badan + (url ? '\n\nBuka EngHub: ' + url : '') + '\n\n(E-mel automatik EngHub Penang)' }, dari); } catch (e) {}
   });
 }
 
@@ -1537,7 +1544,7 @@ function saveSuratMasuk(token, d, fail) {
       const tajuk = 'Surat masuk untuk tindakan';
       const mesej = d.perkara + (d.arahanKJ ? ' | Arahan KJ: ' + d.arahanKJ : '') + (d.tarikhAkhir ? ' | Tarikh akhir: ' + _fmtDate_(d.tarikhAkhir) : '');
       _notify_(penerima, 'surat', tajuk, mesej, 'tab6', id, _validNama_(s.f.nama));
-      if (d.emel) _hantarEmel_(penerima, tajuk + ': ' + d.perkara, 'Surat masuk berikut telah diagihkan kepada anda/cawangan anda untuk tindakan.\n\nPerkara: ' + d.perkara + '\nDaripada: ' + d.daripada + (d.noRujukan ? '\nNo. Rujukan: ' + d.noRujukan : '') + (d.arahanKJ ? '\nArahan Ketua Jurutera: ' + d.arahanKJ : '') + (d.tarikhAkhir ? '\nTarikh akhir: ' + _fmtDate_(d.tarikhAkhir) : ''));
+      if (d.emel) _hantarEmel_(penerima, tajuk + ': ' + d.perkara, 'Surat masuk berikut telah diagihkan kepada anda/cawangan anda untuk tindakan.\n\nPerkara: ' + d.perkara + '\nDaripada: ' + d.daripada + (d.noRujukan ? '\nNo. Rujukan: ' + d.noRujukan : '') + (d.arahanKJ ? '\nArahan Ketua Jurutera: ' + d.arahanKJ : '') + (d.tarikhAkhir ? '\nTarikh akhir: ' + _fmtDate_(d.tarikhAkhir) : ''), _validNama_(s.f.nama));
     }
     return { success: true, id: id };
   });
@@ -1785,7 +1792,7 @@ function hantarSemakan(token, id, penyemak, emel) {
     const k = _mapKeluar_(Object.assign(r, { penyemak: penyemak }));
     _binaDoc_(k, r.docid, null);
     _notify_([penyemak], 'surat', 'Surat keluar menunggu semakan anda', k.perkara + ' (oleh ' + r.penyedia + ')', 'tab6', id);
-    if (emel) _hantarEmel_([penyemak], 'Surat keluar menunggu semakan: ' + k.perkara, r.penyedia + ' menghantar surat keluar untuk semakan dan tandatangan anda.\n\nPerkara: ' + k.perkara + '\nPenerima: ' + k.penerima + '\nDraf: ' + _urlDoc_(r.docid));
+    if (emel) _hantarEmel_([penyemak], 'Surat keluar menunggu semakan: ' + k.perkara, r.penyedia + ' menghantar surat keluar untuk semakan dan tandatangan anda.\n\nPerkara: ' + k.perkara + '\nPenerima: ' + k.penerima + '\nDraf: ' + _urlDoc_(r.docid), me);
     return { success: true };
   });
 }
@@ -1805,13 +1812,13 @@ function semakSurat(token, id, keputusan, ulasan, gunaCop) {
       const pdfId = _folderSurat_('Surat Keluar').createFile(pdf).getId();
       _writeFields_(sh, row, { status: 'Diluluskan', pdfid: pdfId, ulasan: String(ulasan || ''), disemak: now, gunacop: gunaCop === false ? 'Tidak' : 'Ya' });
       _notify_([r.penyedia], 'surat', 'Surat keluar diluluskan', k.perkara + ' (oleh ' + me + ')', 'tab6', id);
-      if (k.emel) _hantarEmel_([r.penyedia], 'Surat keluar diluluskan: ' + k.perkara, 'Surat keluar anda telah diluluskan dan ditandatangani oleh ' + me + '.\n\nPerkara: ' + k.perkara + '\nPDF: ' + _urlFail_(pdfId) + (ulasan ? '\nUlasan: ' + ulasan : ''));
+      if (k.emel) _hantarEmel_([r.penyedia], 'Surat keluar diluluskan: ' + k.perkara, 'Surat keluar anda telah diluluskan dan ditandatangani oleh ' + me + '.\n\nPerkara: ' + k.perkara + '\nPDF: ' + _urlFail_(pdfId) + (ulasan ? '\nUlasan: ' + ulasan : ''), me);
       return { success: true, pdfUrl: _urlFail_(pdfId) };
     }
     if (!String(ulasan || '').trim()) return { success: false, message: 'Nyatakan ulasan untuk pembetulan.' };
     _writeFields_(sh, row, { status: 'Dikembalikan', ulasan: String(ulasan), disemak: now });
     _notify_([r.penyedia], 'surat', 'Surat keluar dikembalikan untuk pembetulan', k.perkara + ': ' + ulasan, 'tab6', id);
-    if (k.emel) _hantarEmel_([r.penyedia], 'Surat keluar perlu pembetulan: ' + k.perkara, me + ' mengembalikan surat keluar anda untuk pembetulan.\n\nPerkara: ' + k.perkara + '\nUlasan: ' + ulasan + '\nDraf: ' + _urlDoc_(r.docid));
+    if (k.emel) _hantarEmel_([r.penyedia], 'Surat keluar perlu pembetulan: ' + k.perkara, me + ' mengembalikan surat keluar anda untuk pembetulan.\n\nPerkara: ' + k.perkara + '\nUlasan: ' + ulasan + '\nDraf: ' + _urlDoc_(r.docid), me);
     return { success: true };
   });
 }
