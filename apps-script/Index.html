@@ -965,7 +965,9 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
     <div class="field"><label>Daripada</label><input type="text" id="smDari" placeholder="cth. Bahagian Perkhidmatan Kejuruteraan, KKM"></div>
     <div class="field"><label>Perkara</label><input type="text" id="smPerkara"></div>
     <div class="field"><label>Salinan surat (PDF / gambar, pilihan)</label><input type="file" id="smFail" accept=".pdf,image/*,.doc,.docx"><a id="smFailLink" class="muted hidden" target="_blank" style="font-size:12px"></a></div>
-    <div class="field"><label>Arahan Ketua Jurutera</label><textarea id="smArahan" rows="2" placeholder="cth. CKF ambil tindakan dan maklumkan status sebelum 15/1"></textarea></div>
+    <div class="row"><div class="field"><label>Arahan daripada</label><select id="smOleh" onchange="$('smOlehLainBox').classList.toggle('hidden', this.value !== 'Lain-lain')"></select></div>
+      <div class="field hidden" id="smOlehLainBox"><label>Nyatakan</label><input type="text" id="smOlehLain" maxlength="120" placeholder="cth. Timbalan Pengarah (Pengurusan)"></div></div>
+    <div class="field"><label>Arahan</label><textarea id="smArahan" rows="2" placeholder="cth. CKF ambil tindakan dan maklumkan status sebelum 15/1"></textarea></div>
     <div class="field"><label>Cawangan untuk tindakan</label><div class="ckgrid" id="smCaw"></div></div>
     <div class="row">
       <div class="field"><label>Pegawai untuk tindakan (pilihan)</label><select id="smPeg" multiple size="4"></select></div>
@@ -2842,6 +2844,17 @@ function bacaFail(input, maxMB) {
   return new Promise(res => { const r = new FileReader(); r.onload = () => res({ data: String(r.result).split(',')[1], mime: f.type || 'application/octet-stream', nama: f.name }); r.readAsDataURL(f); });
 }
 // Surat masuk
+const OLEH_TETAP = ['Ketua Jurutera', 'Pengarah Kesihatan Negeri', 'Timbalan Pengarah (Pengurusan)'];
+const labelOleh = o => !o || o === 'Ketua Jurutera' ? 'KJ' : o;
+function isiOleh(nilai) {
+  const peg = (DATA.pegawai || []).map(p => p.nama), semua = OLEH_TETAP.concat(peg);
+  const lain = nilai && semua.indexOf(nilai) < 0;
+  $('smOleh').innerHTML = '<optgroup label="Jawatan">' + OLEH_TETAP.map(o => '<option>' + esc(o) + '</option>').join('') + '</optgroup>' +
+    '<optgroup label="Pegawai BPKj">' + peg.map(n => '<option value="' + esc(n) + '">' + esc(n) + '</option>').join('') + '</optgroup><option>Lain-lain</option>';
+  $('smOleh').value = lain ? 'Lain-lain' : (nilai || 'Ketua Jurutera');
+  $('smOlehLain').value = lain ? nilai : '';
+  $('smOlehLainBox').classList.toggle('hidden', !lain);
+}
 function openMasuk(id) {
   const m = id ? SURAT.masuk.find(x => x.id === id) : null, edit = SURAT.bolehDaftar;
   $('smId').value = m ? m.id : '';
@@ -2849,7 +2862,7 @@ function openMasuk(id) {
   $('smEdit').classList.toggle('hidden', !edit);
   if (edit) {
     $('smRuj').value = m ? m.noRujukan : ''; $('smTSurat').value = m ? m.tarikhSurat : ''; $('smTTerima').value = m ? m.tarikhTerima : todayStr();
-    $('smDari').value = m ? m.daripada : ''; $('smPerkara').value = m ? m.perkara : ''; $('smArahan').value = m ? m.arahanKJ : ''; $('smAkhir').value = m ? m.tarikhAkhir : '';
+    $('smDari').value = m ? m.daripada : ''; $('smPerkara').value = m ? m.perkara : ''; $('smArahan').value = m ? m.arahanKJ : ''; isiOleh(m ? m.arahanOleh : 'Ketua Jurutera'); $('smAkhir').value = m ? m.tarikhAkhir : '';
     $('smFail').value = ''; $('smFailLink').classList.toggle('hidden', !(m && m.failUrl)); if (m && m.failUrl) { $('smFailLink').href = m.failUrl; $('smFailLink').textContent = 'Lihat salinan sedia ada'; }
     $('smCaw').innerHTML = CAWANGAN.map(c => '<label class="' + cawCls(c.nama) + '"><input type="checkbox" value="' + esc(c.nama) + '"' + (m && m.cawangan.indexOf(c.nama) > -1 ? ' checked' : '') + '>' + esc(c.kod) + '</label>').join('');
     $('smPeg').innerHTML = DATA.pegawai.map(p => '<option value="' + esc(p.nama) + '"' + (m && m.pegawai.indexOf(p.nama) > -1 ? ' selected' : '') + '>' + esc(p.nama) + ' (' + esc(cawKod(p.cawangan)) + ')</option>').join('');
@@ -2857,7 +2870,7 @@ function openMasuk(id) {
   let v = '';
   if (m) {
     v = '<div class="sr-meta"><b>Perkara</b><span>' + esc(m.perkara) + '</span><b>Daripada</b><span>' + esc(m.daripada) + '</span>' + (m.noRujukan ? '<b>No. Rujukan</b><span>' + esc(m.noRujukan) + '</span>' : '') +
-      '<b>Tarikh terima</b><span>' + fmtDate(m.tarikhTerima) + '</span>' + (m.arahanKJ ? '<b>Arahan KJ</b><span>' + esc(m.arahanKJ) + '</span>' : '') +
+      '<b>Tarikh terima</b><span>' + fmtDate(m.tarikhTerima) + '</span>' + (m.arahanKJ ? '<b>Arahan ' + esc(labelOleh(m.arahanOleh)) + '</b><span>' + esc(m.arahanKJ) + '</span>' : '') +
       '<b>Untuk tindakan</b><span>' + (m.cawangan.map(cawBadge).join(' ') || '-') + (m.pegawai.length ? '<br>' + esc(m.pegawai.join(', ')) : '') + '</span>' + (m.tarikhAkhir ? '<b>Tarikh akhir</b><span>' + fmtDate(m.tarikhAkhir) + '</span>' : '') +
       (m.failUrl ? '<b>Salinan</b><span><a target="_blank" href="' + esc(m.failUrl) + '">Buka surat</a></span>' : '') + '<b>Didaftar oleh</b><span>' + esc(m.didaftarOleh) + '</span></div>';
     const bolehTindak = m.cawangan.indexOf(myCaw()) > -1 || m.pegawai.indexOf(CURRENT_USER.nama) > -1 || edit;
@@ -2877,7 +2890,7 @@ function openMasuk(id) {
 }
 function submitMasuk() {
   const d = { id: $('smId').value, noRujukan: $('smRuj').value.trim(), tarikhSurat: $('smTSurat').value, tarikhTerima: $('smTTerima').value, daripada: $('smDari').value.trim(), perkara: $('smPerkara').value.trim(),
-    arahanKJ: $('smArahan').value.trim(), cawangan: Array.from(document.querySelectorAll('#smCaw input:checked')).map(i => i.value), pegawai: Array.from($('smPeg').selectedOptions).map(o => o.value), tarikhAkhir: $('smAkhir').value, emel: $('smEmel').checked };
+    arahanKJ: $('smArahan').value.trim(), arahanOleh: $('smOleh').value === 'Lain-lain' ? ($('smOlehLain').value.trim() || 'Lain-lain') : $('smOleh').value, cawangan: Array.from(document.querySelectorAll('#smCaw input:checked')).map(i => i.value), pegawai: Array.from($('smPeg').selectedOptions).map(o => o.value), tarikhAkhir: $('smAkhir').value, emel: $('smEmel').checked };
   if (!d.daripada || !d.perkara) return alert('Isi pengirim dan perkara.');
   bacaFail($('smFail')).then(f => gs('saveSuratMasuk', [tok(), d, f], () => { closeModal('masukModal'); showToast('Surat masuk disimpan'); loadSurat(true); }, $('btnSaveSm'))).catch(() => {});
 }
