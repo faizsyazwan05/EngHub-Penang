@@ -1383,7 +1383,7 @@ function deletePautan(token, id) {
 /* SURAT MASUK & SURAT KELUAR (dengan semakan, tandatangan dan cop)    */
 /* ================================================================== */
 const SH_MASUK = 'Surat Masuk', SH_KELUAR = 'Surat Keluar', SH_TETAPAN = 'Tetapan Surat';
-const MASUK_HEADERS = ['ID', 'No Rujukan', 'Tarikh Surat', 'Tarikh Terima', 'Daripada', 'Perkara', 'Fail ID', 'Arahan KJ', 'Cawangan Tindakan', 'Pegawai Tindakan', 'Tarikh Akhir', 'Status', 'Maklum Balas', 'Didaftar Oleh', 'Dicipta', 'Dikemas Kini'];
+const MASUK_HEADERS = ['ID', 'No Rujukan', 'Tarikh Surat', 'Tarikh Terima', 'Daripada', 'Perkara', 'Fail ID', 'Arahan KJ', 'Cawangan Tindakan', 'Pegawai Tindakan', 'Tarikh Akhir', 'Status', 'Maklum Balas', 'Didaftar Oleh', 'Dicipta', 'Dikemas Kini', 'Arahan Oleh'];
 const KELUAR_HEADERS = ['ID', 'No Rujukan', 'Tarikh', 'Penerima', 'Alamat', 'UP', 'Salam', 'Perkara', 'Isi', 'SK', 'Cawangan', 'Penyedia', 'Penyemak', 'Status', 'Doc ID', 'PDF ID', 'Lampiran ID', 'Ulasan', 'Emel', 'Guna Cop', 'Dihantar', 'Disemak', 'Dicipta', 'Dikemas Kini', 'Jenis'];
 // Kepala surat ikut format rasmi JKN Pulau Pinang: lajur kiri (alamat) dan lajur kanan (hubungan), dipisahkan baris "||".
 const KEPALA_SURAT_LALAI = 'JABATAN KESIHATAN NEGERI\nPULAU PINANG\nJalan Residensi\n10450 Georgetown\nPulau Pinang\nMALAYSIA\n||\nTel.  : 604 – 262 5533\nFaks : 604 – 228 0325 (PENGURUSAN)\n604 – 228 0712 (PERUBATAN)\n604 – 262 1372 (KESIHATAN AWAM)\n604 – 261 2389 (KES. & KUALITI MAKANAN)\n604 – 229 2386 (PERGIGIAN)\n604 – 228 0314 (FARMASI)\nLaman Web : http://jknpenang.moh.gov.my\nE-mel : jknpenang@moh.gov.my';
@@ -1493,7 +1493,7 @@ function _hantarEmel_(namaList, subjek, badan, dari) {
 
 function _mapMasuk_(r) {
   return { id: r.id, noRujukan: r.norujukan || '', tarikhSurat: _nd_(r.tarikhsurat), tarikhTerima: _nd_(r.tarikhterima), daripada: r.daripada || '', perkara: r.perkara || '',
-    failUrl: _urlFail_(r.failid), arahanKJ: r.arahankj || '', cawangan: String(r.cawangantindakan || '').split(',').map(s => s.trim()).filter(Boolean),
+    failUrl: _urlFail_(r.failid), arahanKJ: r.arahankj || '', arahanOleh: r.arahanoleh || 'Ketua Jurutera', cawangan: String(r.cawangantindakan || '').split(',').map(s => s.trim()).filter(Boolean),
     pegawai: String(r.pegawaitindakan || '').split(',').map(s => s.trim()).filter(Boolean), tarikhAkhir: _nd_(r.tarikhakhir), status: r.status || 'Baharu',
     maklumBalas: r.maklumbalas || '', didaftarOleh: r.didaftaroleh || '', dicipta: r.dicipta || '', dikemaskini: r.dikemaskini || '' };
 }
@@ -1527,7 +1527,7 @@ function saveSuratMasuk(token, d, fail) {
     const sh = _sheetBuat_(SH_MASUK, MASUK_HEADERS), now = new Date().toISOString();
     const caw = (d.cawangan || []).map(_normCaw_).filter(Boolean), peg = (d.pegawai || []).filter(Boolean);
     const rec = { norujukan: _teks_(d.noRujukan || ''), tarikhsurat: _teks_(d.tarikhSurat || ''), tarikhterima: _teks_(d.tarikhTerima || ''), daripada: d.daripada, perkara: d.perkara,
-      arahankj: d.arahanKJ || '', cawangantindakan: caw.join(', '), pegawaitindakan: peg.join(', '), tarikhakhir: _teks_(d.tarikhAkhir || ''), dikemaskini: now };
+      arahankj: d.arahanKJ || '', arahanoleh: String(d.arahanOleh || 'Ketua Jurutera').trim().slice(0, 120), cawangantindakan: caw.join(', '), pegawaitindakan: peg.join(', '), tarikhakhir: _teks_(d.tarikhAkhir || ''), dikemaskini: now };
     let row = -1, lama = null;
     if (d.id) { row = _findRow_(sh, d.id); if (row < 0) return { success: false, message: 'Surat tidak dijumpai.' }; lama = _mapMasuk_(_rowObj_(sh, row)); }
     if (fail && fail.data) rec.failid = _simpanFail_(fail, 'Surat Masuk', (d.noRujukan ? d.noRujukan + ' - ' : '') + (fail.nama || 'surat'));
@@ -1542,9 +1542,9 @@ function saveSuratMasuk(token, d, fail) {
     const penerima = Array.from(new Set(baru));
     if (penerima.length) {
       const tajuk = 'Surat masuk untuk tindakan';
-      const mesej = d.perkara + (d.arahanKJ ? ' | Arahan KJ: ' + d.arahanKJ : '') + (d.tarikhAkhir ? ' | Tarikh akhir: ' + _fmtDate_(d.tarikhAkhir) : '');
+      const mesej = d.perkara + (d.arahanKJ ? ' | Arahan ' + (d.arahanOleh || 'KJ') + ': ' + d.arahanKJ : '') + (d.tarikhAkhir ? ' | Tarikh akhir: ' + _fmtDate_(d.tarikhAkhir) : '');
       _notify_(penerima, 'surat', tajuk, mesej, 'tab6', id, _validNama_(s.f.nama));
-      if (d.emel) _hantarEmel_(penerima, tajuk + ': ' + d.perkara, 'Surat masuk berikut telah diagihkan kepada anda/cawangan anda untuk tindakan.\n\nPerkara: ' + d.perkara + '\nDaripada: ' + d.daripada + (d.noRujukan ? '\nNo. Rujukan: ' + d.noRujukan : '') + (d.arahanKJ ? '\nArahan Ketua Jurutera: ' + d.arahanKJ : '') + (d.tarikhAkhir ? '\nTarikh akhir: ' + _fmtDate_(d.tarikhAkhir) : ''), _validNama_(s.f.nama));
+      if (d.emel) _hantarEmel_(penerima, tajuk + ': ' + d.perkara, 'Surat masuk berikut telah diagihkan kepada anda/cawangan anda untuk tindakan.\n\nPerkara: ' + d.perkara + '\nDaripada: ' + d.daripada + (d.noRujukan ? '\nNo. Rujukan: ' + d.noRujukan : '') + (d.arahanKJ ? '\nArahan daripada ' + (d.arahanOleh || 'Ketua Jurutera') + ': ' + d.arahanKJ : '') + (d.tarikhAkhir ? '\nTarikh akhir: ' + _fmtDate_(d.tarikhAkhir) : ''), _validNama_(s.f.nama));
     }
     return { success: true, id: id };
   });
