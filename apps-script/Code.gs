@@ -963,7 +963,7 @@ function kirimRingkasanPagi(onlyEmail) {
   const mesyuarat = _table_(_sheet_(SHEETS.MESYUARAT)).rows.map(_mapMeeting_);
   const planner = _table_(_sheet_(SHEETS.PLANNER)).rows.map(_mapPlanner_);
   const atasan = _getAtasan_();
-  let url = ''; try { url = ScriptApp.getService().getUrl(); } catch (e) {}
+  const url = _appUrl_();
   const tajukHari = HARI_MS[Number(Utilities.formatDate(now, TZ_MY, 'u')) % 7] + ', ' + Utilities.formatDate(now, TZ_MY, 'dd/MM/yyyy');
   let sent = 0;
 
@@ -1497,8 +1497,14 @@ function _mel_(o, dari) {
   try { MailApp.sendEmail(Object.assign({}, o, { noReply: true })); }
   catch (e) { MailApp.sendEmail(o); }
 }
+// Pautan web app dalam domain MOH (/a/macros/moh.gov.my/...) supaya Google terus guna akaun MOH,
+// walaupun peranti log masuk beberapa akaun Google (elak ralat "unable to open the file").
+function _appUrl_() {
+  let url = ''; try { url = ScriptApp.getService().getUrl() || ''; } catch (e) {}
+  return url.replace('https://script.google.com/macros/s/', 'https://script.google.com/a/macros/moh.gov.my/s/');
+}
 function _hantarEmel_(namaList, subjek, badan, dari) {
-  let url = ''; try { url = ScriptApp.getService().getUrl(); } catch (e) {}
+  const url = _appUrl_();
   namaList.forEach(n => {
     const em = _emelNama_(n); if (!em || em.indexOf('@') < 0) return;
     try { _mel_({ to: em, subject: APP_NAME + ': ' + subjek, body: 'Salam ' + n + ',\n\n' + badan + (url ? '\n\nBuka EngHub: ' + url : '') + '\n\n(E-mel automatik EngHub Penang)' }, dari); } catch (e) {}
