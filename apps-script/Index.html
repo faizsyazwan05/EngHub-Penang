@@ -300,6 +300,12 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 .pill.p-today{background:#f59e0b;border-color:#f59e0b;color:#fff}.pill.p-hol{background:rgba(225,29,72,.1);border-color:rgba(225,29,72,.3);color:var(--danger)}
 .pill.p-top{background:rgba(124,58,237,.08);border-color:rgba(124,58,237,.3);color:var(--purple)}.pill.p-kj{background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.4);color:#b45309}
 .mx tr.flash td{animation:agfl 1.6s ease}
+.mtg-sec{display:flex;align-items:center;gap:8px;margin:18px 0 8px;font-weight:800;font-size:13px;color:var(--txt)}
+.mtg-sec:first-child{margin-top:0}.mtg-sec .n{background:var(--brand);color:#fff;border-radius:99px;padding:1px 8px;font-size:11px}
+.mtg-sec.selesai .n{background:var(--txt-2)}
+.mtg-bln{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--txt-2);margin:12px 2px 6px}
+.item.mtg-done{opacity:.5;filter:grayscale(.6)}.item.mtg-done:hover{opacity:.85;filter:none}
+.item.mtg-now{border-left:3px solid var(--brand)}
 [data-ref].flash{animation:agfl 1.8s ease;border-radius:10px}
 .ntf{cursor:pointer}.ntf:hover{background:var(--bg-2,#f1f5f9)}
 @media(max-width:760px){.pln-bar{flex-direction:column;align-items:stretch}.pln-nav{justify-content:space-between}.pln-seg{min-width:0}.ag-gs{grid-template-columns:1fr}}
@@ -785,6 +791,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
         </div>
         <div class="chips" id="mtgTabs" style="margin-bottom:10px">
           <button type="button" class="fc on" data-k="all" onclick="setMtgTab('all')">Semua</button>
+          <button type="button" class="fc" data-k="today" onclick="setMtgTab('today')">Hari Ini <b id="mtgTodayCount">0</b></button>
           <button type="button" class="fc" data-k="upcoming" onclick="setMtgTab('upcoming')">Akan Datang</button>
           <button type="button" class="fc" data-k="past" onclick="setMtgTab('past')">Selesai</button>
           <button type="button" class="fc" data-k="minit" onclick="setMtgTab('minit')">Minit Curai <b id="minitTabCount">0</b></button>
@@ -2321,26 +2328,45 @@ function renderMeetings() {
     return;
   }
 
-  if (mtgTab === 'upcoming') list = list.filter(m => (m.tarikhTamat || m.tarikh) >= td);
-  else if (mtgTab === 'past') list = list.filter(m => (m.tarikhTamat || m.tarikh) < td);
+  const tamat = m => m.tarikhTamat || m.tarikh;
+  const masaM = m => { const v = plnMasaMula(m.masa || ''); return v == null ? 9999 : v; };
+  const awal = (x, y) => x.tarikh.localeCompare(y.tarikh) || masaM(x) - masaM(y) || x.aktiviti.localeCompare(y.aktiviti);
+  const hariIni = list.filter(m => m.tarikh <= td && tamat(m) >= td).sort((x, y) => masaM(x) - masaM(y) || awal(x, y));
+  const akanDatang = list.filter(m => m.tarikh > td).sort(awal);
+  const selesai = list.filter(m => tamat(m) < td).sort((x, y) => -awal(x, y));
+  if ($('mtgTodayCount')) $('mtgTodayCount').textContent = DATA.mesyuarat.filter(m => m.tarikh <= td && tamat(m) >= td).length;
 
-  $('meetingList').innerHTML = list.length ? list.map(m => {
+  const card = (m, kelas) => {
     const j = m.jenis || 'Mesyuarat';
     const names = invitedList(m), inv = names.indexOf(my) > -1, rs = (m.rsvp || {})[my];
     const h = names.filter(n => (m.rsvp || {})[n] === 'Hadir').length;
     const mCnt = (m.minit || []).length;
     const mgr = isAdmin() || m.pencipta === my;
-    return '<div class="item" data-ref="' + esc(m.id) + '"><div class="item-l"><div class="item-t"><span class="badge ' + (JENIS_CLS[j] || 'b-purple') + '">' + esc(j) + '</span><span>' + esc(m.aktiviti) + '</span></div>' +
+    return '<div class="item ' + (kelas || '') + '" data-ref="' + esc(m.id) + '"><div class="item-l"><div class="item-t"><span class="badge ' + (JENIS_CLS[j] || 'b-purple') + '">' + esc(j) + '</span><span>' + esc(m.aktiviti) + '</span>' + (kelas === 'mtg-done' ? '<span class="badge b-muted">Selesai</span>' : '') + '</div>' +
       '<div class="item-s"><span>' + esc(fmtRange(m.tarikh, m.tarikhTamat)) + '</span>' +
       (m.masa ? '<span>' + esc(m.masa) + '</span>' : '') + (m.lokasi ? '<span>' + esc(m.lokasi) + '</span>' : '') +
       '<span class="badge b-muted">' + esc(m.cawangan) + '</span></div></div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
       '<button type="button" class="btn btn-sm" onclick="openRsvpList(\'' + m.id + '\')">' + names.length + ' pegawai · ' + h + ' hadir</button>' +
-      (inv ? '<button type="button" class="btn btn-sm ' + (rs === 'Hadir' ? 'btn-primary' : '') + '" onclick="setRsvp(\'' + m.id + '\',\'Hadir\')">Hadir</button><button type="button" class="btn btn-sm ' + (rs === 'Tidak Hadir' ? 'btn-danger' : '') + '" onclick="setRsvp(\'' + m.id + '\',\'Tidak Hadir\')">Tidak</button>' : '') +
+      (inv && kelas !== 'mtg-done' ? '<button type="button" class="btn btn-sm ' + (rs === 'Hadir' ? 'btn-primary' : '') + '" onclick="setRsvp(\'' + m.id + '\',\'Hadir\')">Hadir</button><button type="button" class="btn btn-sm ' + (rs === 'Tidak Hadir' ? 'btn-danger' : '') + '" onclick="setRsvp(\'' + m.id + '\',\'Tidak Hadir\')">Tidak</button>' : '') +
       (rs === 'Hadir' || mCnt > 0 ? '<button type="button" class="btn btn-sm" onclick="openMinit(\'' + m.id + '\')">Minit' + (mCnt ? ' (' + mCnt + ')' : '') + '</button>' : '') +
       (mgr ? '<button type="button" class="btn btn-sm btn-ico" onclick="openMeetingEdit(\'' + m.id + '\')" title="Edit">' + ic('edit') + '</button><button type="button" class="btn btn-sm btn-ico btn-danger" onclick="deleteMeeting(\'' + m.id + '\')" title="Padam">' + ic('trash') + '</button>' : '') +
       '</div></div>';
-  }).join('') : '<div class="empty">Tiada program.</div>';
+  };
+  // Kumpul ikut bulan (cth. "Januari 2027") dengan pengepala kecil.
+  const ikutBulan = (arr, kelas) => { let cur = '', out = ''; arr.forEach(m => { const k = m.tarikh.slice(0, 7); if (k !== cur) { cur = k; out += '<div class="mtg-bln">' + BULAN_PENUH[+k.slice(5) - 1] + ' ' + k.slice(0, 4) + '</div>'; } out += card(m, kelas); }); return out; };
+  const sec = (t, n, kelas) => '<div class="mtg-sec ' + (kelas || '') + '">' + t + '<span class="n">' + n + '</span></div>';
+  const kosong = t => '<div class="empty">' + t + '</div>';
+  let html = '';
+  if (mtgTab === 'today') html = hariIni.length ? hariIni.map(m => card(m, 'mtg-now')).join('') : kosong('Tiada program hari ini.');
+  else if (mtgTab === 'upcoming') html = akanDatang.length ? ikutBulan(akanDatang) : kosong('Tiada program akan datang.');
+  else if (mtgTab === 'past') html = selesai.length ? ikutBulan(selesai, 'mtg-done') : kosong('Tiada program yang telah selesai.');
+  else {
+    html = sec('Hari Ini', hariIni.length) + (hariIni.length ? hariIni.map(m => card(m, 'mtg-now')).join('') : kosong('Tiada program hari ini.')) +
+      sec('Akan Datang', akanDatang.length) + (akanDatang.length ? ikutBulan(akanDatang) : kosong('Tiada program akan datang.')) +
+      (selesai.length ? sec('Telah Selesai', selesai.length, 'selesai') + ikutBulan(selesai, 'mtg-done') : '');
+  }
+  $('meetingList').innerHTML = html;
 }
 function openRsvpList(id) {
   bacaNotifRef(id);
