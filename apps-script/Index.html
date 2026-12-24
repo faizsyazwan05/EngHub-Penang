@@ -1155,8 +1155,11 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
     <div class="field"><label>Masa Tamat</label><div class="time-row"><select id="mEH"></select><select id="mEM"></select><select id="mEAP"><option>AM</option><option>PM</option></select></div></div>
   </div>
   <div class="field"><label>Lokasi</label><input type="text" id="mLokasi"></div>
-  <div class="field"><label>Cawangan</label><select id="mCaw"></select></div>
-  <div class="field"><label>Pegawai Terlibat</label><div class="cklist" id="mPegList"></div></div>
+  <div class="field"><label>Cawangan Penganjur</label><select id="mCaw"></select></div>
+  <div class="field"><label>Pegawai Terlibat <span class="muted" id="mPegCount" style="font-weight:600"></span></label>
+    <div class="chips" id="mPegCaw" style="margin-bottom:6px;flex-wrap:wrap"></div>
+    <div style="display:flex;gap:6px;margin-bottom:6px"><input type="search" id="mPegCari" placeholder="Cari nama pegawai..." oninput="renderPegList()" style="flex:1;min-width:0;padding:8px 12px;border:1px solid var(--border);border-radius:10px;font:inherit;font-size:13px;background:var(--surface);color:var(--txt)"><button type="button" class="btn btn-sm" onclick="pegPilihPapar(true)">Pilih semua</button><button type="button" class="btn btn-sm" onclick="pegPilihPapar(false)">Kosongkan</button></div>
+    <div class="cklist" id="mPegList"></div></div>
   <label class="ck" id="mEmailRow" style="border:none;padding:4px 0"><input type="checkbox" id="mEmail" checked>Hantar e-mel jemputan</label>
   <div class="macts"><button type="button" class="btn" onclick="closeModal('meetModal')">Batal</button><button type="button" class="btn btn-primary" id="btnSaveMtg" onclick="submitMeeting()">Simpan</button></div>
 </div></div>
@@ -1420,11 +1423,27 @@ function switchTab(id) {
   if (id === 'tab1' && DATA) renderJadualHariIni();
   bacaNotifTab(id);
 }
-function syncAllPeg() {
-  const all = Array.from(document.querySelectorAll('.chk-peg'));
-  const chk = $('chkAllPeg');
-  if (chk) chk.checked = all.length > 0 && all.every(c => c.checked);
+/* Pilih pegawai terlibat (borang Program): pilihan disimpan dalam MPEG supaya tidak hilang
+   bila penapis cawangan / carian ditukar atau data dimuat semula. */
+let MPEG = new Set(), MPEG_CAW = 'Semua';
+function syncAllPeg() { const n = MPEG.size, t = (DATA && DATA.pegawai || []).length; if ($('mPegCount')) $('mPegCount').textContent = n ? '(' + (n === t ? 'semua, ' : '') + n + ' dipilih)' : ''; }
+function pegPapar() {
+  const q = ($('mPegCari') && $('mPegCari').value || '').toLowerCase().trim();
+  return (DATA.pegawai || []).filter(p => (MPEG_CAW === 'Semua' || (MPEG_CAW === 'Dipilih' ? MPEG.has(p.nama) : normCaw(p.cawangan) === MPEG_CAW)) && (!q || p.nama.toLowerCase().indexOf(q) > -1 || (p.jawatan || '').toLowerCase().indexOf(q) > -1));
 }
+function renderPegList() {
+  if (!DATA || !$('mPegList')) return;
+  const all = DATA.pegawai || [], caws = CAWANGAN.filter(c => all.some(p => normCaw(p.cawangan) === c.nama));
+  const chip = (k, label, list) => '<button type="button" class="fc ' + (MPEG_CAW === k ? 'on' : '') + '" onclick="MPEG_CAW=\'' + esc(k) + '\';renderPegList()">' + esc(label) + '<b>' + list.filter(p => MPEG.has(p.nama)).length + '/' + list.length + '</b></button>';
+  $('mPegCaw').innerHTML = chip('Semua', 'Semua', all) + caws.map(c => chip(c.nama, c.kod, all.filter(p => normCaw(p.cawangan) === c.nama))).join('') +
+    (MPEG.size ? '<button type="button" class="fc ' + (MPEG_CAW === 'Dipilih' ? 'on' : '') + '" onclick="MPEG_CAW=\'Dipilih\';renderPegList()">Dipilih<b>' + MPEG.size + '</b></button>' : '');
+  const L = pegPapar();
+  $('mPegList').innerHTML = L.length ? L.map(p => '<label class="ck"><input type="checkbox" class="chk-peg" value="' + esc(p.nama) + '"' + (MPEG.has(p.nama) ? ' checked' : '') + ' onchange="pegTogol(this)">' +
+    '<span style="flex:1">' + esc(p.nama) + '</span>' + cawBadge(p.cawangan) + '</label>').join('') : '<div class="empty" style="padding:14px">Tiada pegawai sepadan.</div>';
+  syncAllPeg();
+}
+function pegTogol(el) { if (el.checked) MPEG.add(el.value); else MPEG.delete(el.value); renderPegList(); }
+function pegPilihPapar(ya) { pegPapar().forEach(p => ya ? MPEG.add(p.nama) : MPEG.delete(p.nama)); renderPegList(); }
 function pil(k) { return (DATA && DATA.pilihan && DATA.pilihan[k]) || []; }
 // Isi <select> dengan senarai pilihan; nilai lama yang sudah dibuang dari senarai dikekalkan sebagai pilihan.
 function isiPil(id, k, nilai, awal) {
@@ -1448,8 +1467,7 @@ function populateSelects() {
   const cOpts = '<option value="Semua">Semua Cawangan</option>' + caws.map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
   ['cawFilter', 'dCaw', 'plnCaw', 'mtgCawFilter', 'drCaw'].forEach(id => $(id).innerHTML = cOpts);
   $('mCaw').innerHTML = '<option>Semua Cawangan</option>' + caws.map(c => '<option>' + esc(c) + '</option>').join('');
-  $('mPegList').innerHTML = '<label class="ck"><input type="checkbox" id="chkAllPeg" value="Semua Pegawai" onchange="document.querySelectorAll(\'.chk-peg\').forEach(x=>x.checked=this.checked)">Semua Pegawai</label>' +
-    names.map(n => '<label class="ck"><input type="checkbox" class="chk-peg" value="' + esc(n) + '" onchange="syncAllPeg()">' + esc(n) + '</label>').join('');
+  renderPegList();
 }
 function renderAll() {
   renderHome(); renderTop(); renderGkj(); renderTasks(); renderDirektori(); renderDaily(); renderMonthly(); renderMeetings(); renderHub(); renderFolder(); updateBell();
@@ -2385,7 +2403,7 @@ function openMeetingAdd() {
   setPil('mJenis', 'jenisProgram', '', 'Mesyuarat'); $('mAktiviti').value = ''; $('mTarikh').value = todayStr(); $('mTamat').value = todayStr();
   setTimeRange('m', '9:00 AM - 11:00 AM'); $('mLokasi').value = '';
   $('mCaw').value = 'Semua Cawangan'; $('mEmail').checked = true; $('mEmailRow').classList.remove('hidden');
-  document.querySelectorAll('#mPegList input').forEach(c => c.checked = false);
+  MPEG = new Set(); MPEG_CAW = 'Semua'; $('mPegCari').value = ''; renderPegList();
   showModal('meetModal');
 }
 function openMeetingEdit(id) {
@@ -2396,15 +2414,12 @@ function openMeetingEdit(id) {
   setPil('mJenis', 'jenisProgram', m.jenis, 'Mesyuarat'); $('mAktiviti').value = m.aktiviti; $('mTarikh').value = m.tarikh; $('mTamat').value = m.tarikhTamat || m.tarikh;
   setTimeRange('m', m.masa || '9:00 AM - 11:00 AM'); $('mLokasi').value = m.lokasi || ''; $('mCaw').value = m.cawangan || 'Semua Cawangan';
   $('mEmail').checked = false; $('mEmailRow').classList.add('hidden');
-  const names = invitedList(m);
-  document.querySelectorAll('.chk-peg').forEach(c => { c.checked = names.indexOf(c.value) > -1; });
-  syncAllPeg();
+  MPEG = new Set(invitedList(m)); MPEG_CAW = 'Semua'; $('mPegCari').value = ''; renderPegList();
   showModal('meetModal');
 }
 function submitMeeting() {
-  const allBoxes = Array.from(document.querySelectorAll('.chk-peg'));
-  const checked = allBoxes.filter(c => c.checked).map(c => c.value);
-  const pt = (allBoxes.length > 0 && checked.length === allBoxes.length) ? 'Semua Pegawai' : checked.join(', ');
+  const semua = DATA.pegawai.map(p => p.nama), checked = semua.filter(n => MPEG.has(n)).concat(Array.from(MPEG).filter(n => semua.indexOf(n) < 0));
+  const pt = (semua.length > 0 && semua.every(n => MPEG.has(n))) ? 'Semua Pegawai' : checked.join(', ');
   const p = {
     id: activeMtgId, jenis: $('mJenis').value, aktiviti: $('mAktiviti').value.trim(), tarikh: $('mTarikh').value,
     tarikhTamat: $('mTamat').value || $('mTarikh').value, masa: getTimeRange('m'),
