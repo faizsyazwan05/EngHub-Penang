@@ -1,6 +1,6 @@
 // Service worker EngHub: simpan halaman pelancar dan ikon sahaja.
 // Data sistem sentiasa dimuat terus dari Google Apps Script, tidak disimpan di sini.
-var CACHE = 'enghub-v2';
+var CACHE = 'enghub-v3';
 var FILES = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './favicon-32.png', './logo.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
