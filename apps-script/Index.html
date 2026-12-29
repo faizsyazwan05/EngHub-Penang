@@ -2901,7 +2901,7 @@ function loadSurat(senyap) {
   if (!senyap) $('suratBody').innerHTML = '<div class="empty">Memuatkan...</div>';
   google.script.run.withSuccessHandler(r => {
     if (!r || !r.success) { $('suratBody').innerHTML = '<div class="empty">' + esc((r && r.message) || 'Gagal memuatkan surat.') + '</div>'; return; }
-    SURAT = r; $('btnDaftarMasuk').classList.toggle('hidden', !r.bolehDaftar); renderSurat(); if (NOTIF_PERGI) pergiSurat();
+    r.untuk = TTD_UNTUK && SURAT ? SURAT.untuk : null; SURAT = r; $('btnDaftarMasuk').classList.toggle('hidden', !r.bolehDaftar); renderSurat(); if (NOTIF_PERGI) pergiSurat();
   }).withFailureHandler(e => { $('suratBody').innerHTML = '<div class="empty">Ralat: ' + esc(e.message || e) + '</div>'; }).getSurat(tok());
 }
 function suratSeg(s) { SURAT_SEG = s; document.querySelectorAll('#suratSeg button').forEach(b => b.classList.toggle('active', b.dataset.s === s)); renderSurat(); }
