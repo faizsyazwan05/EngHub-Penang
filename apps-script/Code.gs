@@ -1890,7 +1890,7 @@ function saveKepalaSurat(token, kepala, logo) {
   });
 }
 function lakaranTtdCop(token, untukNama) {
-  const s = _sesi_(token); if (!s || !_isAdmin_(s.f.peranan)) return { success: false, message: 'Tiada kebenaran.' };
+  const s = _sesi_(token); if (!s || !_ada_(s.f, 'tetapanSurat')) return { success: false, message: 'Tiada kebenaran.' };
   const em = _emelNama_(untukNama).toLowerCase(), tet = _tetapanSurat_();
   return { success: true, ttd: tet['ttdLak:' + em] || '', cop: tet['copLak:' + em] || '' };
 }
