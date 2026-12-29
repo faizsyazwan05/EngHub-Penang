@@ -1534,7 +1534,9 @@ function getSurat(token) {
   const tet = _tetapanSurat_(), em = s.emel;
   return { success: true, masuk: masuk, keluar: keluar, penyemak: _penyemakList_(), bolehDaftar: tadbir, admin: admin, bolehTetapan: _ada_(s.f, 'tetapanSurat'),
     tetapan: { kepala: _kepalaSurat_(tet), adaLogo: !!tet.logoId, lakaranLogo: tet.logoLak || '' },
-    saya: { lakaranTtd: tet['ttdLak:' + em] || '', lakaranCop: tet['copLak:' + em] || '' } };
+    saya: { lakaranTtd: tet['ttdLak:' + em] || '', lakaranCop: tet['copLak:' + em] || '' },
+    // Pengurus tandatangan: status semua pegawai (tanpa gambar) supaya jelas siapa yang belum ada.
+    statusTtd: _ada_(s.f, 'tetapanSurat') ? _pegawaiSemua_().map(p => { const e = String(p.email || '').toLowerCase().trim(); return { nama: _validNama_(p.nama), cawangan: _normCaw_(p.cawangan), adaEmel: !!e, adaTtd: !!tet['ttdId:' + e], adaCop: !!tet['copId:' + e] }; }) : [] };
 }
 
 // ---------- Surat Masuk (diurus oleh Pentadbiran) ----------
@@ -1890,7 +1892,7 @@ function saveKepalaSurat(token, kepala, logo) {
   });
 }
 function lakaranTtdCop(token, untukNama) {
-  const s = _sesi_(token); if (!s || !_isAdmin_(s.f.peranan)) return { success: false, message: 'Tiada kebenaran.' };
+  const s = _sesi_(token); if (!s || !_ada_(s.f, 'tetapanSurat')) return { success: false, message: 'Tiada kebenaran.' };
   const em = _emelNama_(untukNama).toLowerCase(), tet = _tetapanSurat_();
   return { success: true, ttd: tet['ttdLak:' + em] || '', cop: tet['copLak:' + em] || '' };
 }
