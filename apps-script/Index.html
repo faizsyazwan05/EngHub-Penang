@@ -1201,7 +1201,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
   <div class="field"><label>Kandungan memo</label><textarea id="mmTujuan" rows="4"></textarea><span class="muted" style="font-size:12px">Tarikh, masa dan tempat diambil daripada program.</span></div>
   <div class="row">
     <div class="field"><label>Ruj. Kami</label><input type="text" id="mmRuj"></div>
-    <div class="field"><label>Tarikh memo</label><input type="date" id="mmTarikh"></div>
+    <div class="field"><label>Tarikh memo</label><input type="date" id="mmTarikh"><span class="muted" style="font-size:12px">Hari bekerja sebelum program. Boleh diubah.</span></div>
   </div>
   <div class="field"><label>Salinan kepada (pilihan)</label><input type="text" id="mmSk"></div>
   </div><div class="sk-prev"><div class="sk-prev-h"><span>Draf memo</span></div><div class="paper" id="mmPaper"></div></div></div>
@@ -2494,6 +2494,12 @@ function masaMy(masa) {
   return String(masa || '').replace(/(\d{1,2}):(\d{2})\s*(AM|PM)/gi, (_, j, mn, ap) => { const pm = /pm/i.test(ap), h = +j % 12; return +j + '.' + mn + ' ' + (!pm ? 'pagi' : h === 0 ? 'tengah hari' : h < 7 ? 'petang' : 'malam'); }).replace(/\s*-\s*/, ' – ');
 }
 const tarikhHariMy = ds => tarikhPenuhMy(ds) + ' (' + HARI[new Date(ds + 'T00:00:00').getDay()] + ')';
+// Tarikh memo lalai: hari bekerja terakhir sebelum program (langkau Sabtu, Ahad dan cuti umum).
+function hariKerjaSebelum(ds) {
+  const d = new Date(ds + 'T00:00:00'), iso = () => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  do { d.setDate(d.getDate() - 1); } while (d.getDay() === 0 || d.getDay() === 6 || (DATA.cuti || {})[iso()]);
+  return iso();
+}
 function mmBlok(m) {
   return '\tTarikh   : ' + tarikhHariMy(m.tarikh) + (m.tarikhTamat && m.tarikhTamat !== m.tarikh ? ' hingga ' + tarikhHariMy(m.tarikhTamat) : '') + '\n\tMasa   : ' + (masaMy(m.masa) || '-') + '\n\tTempat   : ' + (String(m.lokasi || '').replace(/\s*\n\s*/g, ', ') || '-');
 }
@@ -2509,7 +2515,7 @@ function openMemoProg(progId, memoId) {
   $('mmSub').textContent = m.aktiviti + ' · ' + fmtRange(m.tarikh, m.tarikhTamat) + (m.masa ? ' · ' + m.masa : '') + (m.lokasi ? ' · ' + m.lokasi : '') + (k && k.status === 'Dikembalikan' ? ' · Ulasan pembetulan: ' + k.ulasan : '');
   $('mmPerkara').value = k ? k.perkara : tajuk;
   $('mmTujuan').value = k ? k.isi.split(/\n\s*\n/)[0] : 'Adalah dimohon Tuan/Puan untuk menghadiri ' + (tajuk === m.aktiviti ? tajuk : jn.toLowerCase() + ' ' + m.aktiviti) + ' seperti ketetapan berikut:';
-  $('mmRuj').value = k ? k.noRujukan : MM_RUJ; $('mmTarikh').value = k ? k.tarikh : todayStr();
+  $('mmRuj').value = k ? k.noRujukan : MM_RUJ; $('mmTarikh').value = k ? k.tarikh : hariKerjaSebelum(m.tarikh);
   let pn = k ? k.penyemak : '';
   if (!k) {
     const L = SURAT.penyemak, kc = L.find(p => p.cawangan === myCaw() && !/jurutera/i.test(p.peranan) && p.nama !== my && !MM.peg.has(p.nama)), kj = L.find(p => p.pemangkuKJ) || L.find(p => /jurutera/i.test(p.peranan));
