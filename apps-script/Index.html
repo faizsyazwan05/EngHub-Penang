@@ -779,9 +779,10 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
             <div class="seg pln-seg"><button type="button" id="segAg" onclick="setMonthMode('agenda')">Agenda</button><button type="button" id="segMx" onclick="setMonthMode('matrix')">Jadual</button></div>
           </div>
           <div class="controls">
+            <div class="seg auto" id="segPlnSiapa" style="margin:0"><button type="button" class="active" data-me="" onclick="setPlnMe(false)">Semua pegawai</button><button type="button" data-me="1" onclick="setPlnMe(true)">Diri sendiri</button></div>
             <input type="text" id="plnSearch" placeholder="Cari nama pegawai..." oninput="renderMonthly()">
             <select id="plnCaw" onchange="renderMonthly()"></select>
-            <button type="button" class="btn auto" id="btnPlnMe" onclick="togglePlnMe()"><svg class="ic"><use href="#i-user"/></svg>Diri Sendiri Sahaja</button>
+            <button type="button" class="btn auto" onclick="cetakPlanner()" title="Cetak jadual anda sendiri untuk bulan ini"><svg class="ic"><use href="#i-dl"/></svg>PDF A4 saya</button>
             <span id="agTools" style="display:flex;gap:6px"><button type="button" class="btn btn-sm" onclick="agAll(true)">Buka semua</button><button type="button" class="btn btn-sm" onclick="agAll(false)">Tutup semua</button></span>
           </div>
           <div id="mxBox"><div class="mx-nav"><button type="button" class="btn btn-sm btn-ico" onclick="mxGeser(-1)" title="Ke kiri"><svg class="ic" style="transform:rotate(90deg)"><use href="#i-chev"/></svg></button><button type="button" class="btn btn-sm btn-ico" onclick="mxGeser(1)" title="Ke kanan"><svg class="ic" style="transform:rotate(-90deg)"><use href="#i-chev"/></svg></button><span>Seret jadual atau guna bar di atas untuk tatal ke kiri/kanan</span></div>
@@ -1718,11 +1719,10 @@ function scrollKeTarikh(ds, flash) {
     }
   });
 }
-function togglePlnMe() {
-  plnOnlyMe = !plnOnlyMe;
-  $('btnPlnMe').classList.toggle('btn-primary', plnOnlyMe);
-  $('plnSearch').disabled = plnOnlyMe;
-  $('plnCaw').disabled = plnOnlyMe;
+function setPlnMe(v) {
+  plnOnlyMe = v;
+  document.querySelectorAll('#segPlnSiapa button').forEach(b => b.classList.toggle('active', !!b.dataset.me === v));
+  $('plnSearch').classList.toggle('hidden', v); $('plnCaw').classList.toggle('hidden', v);
   renderMonthly();
 }
 function renderDaily() {
@@ -2196,22 +2196,64 @@ function kongsiTeks(tajuk, teks, url, label) {
   else salin();
 }
 // Entri sehari seorang pegawai: Program dahulu sebagai rujukan; catatan planner yang sama dengan program disembunyikan; disusun ikut masa mula.
-function entriPegawai(nama, ds) {
+function dataEntri(nama, ds) {
   const ms = DATA.mesyuarat.filter(m => ds >= m.tarikh && ds <= (m.tarikhTamat || m.tarikh) && isInvited(m, nama) && (m.rsvp || {})[nama] !== 'Tidak Hadir');
   const out = [], seen = new Set();
-  ms.forEach(m => out.push({ min: plnMasaMula(m.masa), html: '<button type="button" class="en meet" onclick="openMeetingEdit(\'' + m.id + '\')"><span style="font-size:9px;font-weight:800;color:var(--purple)">' + esc((m.jenis || 'Mesyuarat').toUpperCase()) + '</span> <b>' + esc(m.masa || '') + '</b><br>' + esc(m.aktiviti) +
-      (m.lokasi ? '<span class="en-loc">' + esc(m.lokasi) + '</span>' : '') + '</button>' }));
+  ms.forEach(m => out.push({ meet: true, id: m.id, min: plnMasaMula(m.masa), masa: m.masa || '', jenis: m.jenis || 'Mesyuarat', teks: m.aktiviti, lokasi: m.lokasi || '' }));
   DATA.planner.filter(p => p.namaPegawai === nama && ds >= p.tarikhMula && ds <= p.tarikhTamat).forEach(p => {
     plnSegmen(p).forEach(sg => {
       const key = sg.teks.toLowerCase().replace(/\s+/g, ' ');
       if (seen.has(key)) return; seen.add(key);
       if (ms.some(m => plnSama(sg.tok, sg.min, m))) return;
-      const lbl = sg.min != null ? plnLabelMasa(sg.min) : (p.masa || 'Satu Hari');
-      out.push({ min: sg.min, html: '<button type="button" class="en" onclick="openPlannerEdit(\'' + p.id + '\')"><b>' + esc(lbl) + '</b><br>' + esc(sg.min != null ? plnBuangMasa(sg.teks) : sg.teks) +
-        (p.lokasi ? '<span class="en-loc">' + esc(p.lokasi) + '</span>' : '') + '</button>' });
+      out.push({ id: p.id, min: sg.min, masa: sg.min != null ? plnLabelMasa(sg.min) : (p.masa || 'Satu Hari'), jenis: '', teks: sg.min != null ? plnBuangMasa(sg.teks) : sg.teks, lokasi: p.lokasi || '' });
     });
   });
-  return out.map((e, i) => ({ e: e, i: i })).sort((a, b) => ((a.e.min == null ? -1 : a.e.min) - (b.e.min == null ? -1 : b.e.min)) || a.i - b.i).map(x => x.e.html);
+  return out.map((e, i) => ({ e: e, i: i })).sort((a, b) => ((a.e.min == null ? -1 : a.e.min) - (b.e.min == null ? -1 : b.e.min)) || a.i - b.i).map(x => x.e);
+}
+function entriPegawai(nama, ds) {
+  return dataEntri(nama, ds).map(e => e.meet
+    ? '<button type="button" class="en meet" onclick="openMeetingEdit(\'' + e.id + '\')"><span style="font-size:9px;font-weight:800;color:var(--purple)">' + esc(e.jenis.toUpperCase()) + '</span> <b>' + esc(e.masa) + '</b><br>' + esc(e.teks) + (e.lokasi ? '<span class="en-loc">' + esc(e.lokasi) + '</span>' : '') + '</button>'
+    : '<button type="button" class="en" onclick="openPlannerEdit(\'' + e.id + '\')"><b>' + esc(e.masa) + '</b><br>' + esc(e.teks) + (e.lokasi ? '<span class="en-loc">' + esc(e.lokasi) + '</span>' : '') + '</button>');
+}
+// Cetak pergerakan sendiri bagi bulan yang dipaparkan (A4): Agenda = senarai menegak, Jadual = kalendar sebulan melintang.
+function cetakPlanner() {
+  const o = DATA.pegawai.find(p => p.nama === CURRENT_USER.nama) || CURRENT_USER, hol = DATA.cuti || {}, kal = monthMode === 'matrix';
+  const days = new Date(viewY, viewM + 1, 0).getDate(), mk = viewY + '-' + pad(viewM + 1), bulan = BULAN_PENUH[viewM] + ' ' + viewY;
+  const hari = []; for (let i = 1; i <= days; i++) { const ds = mk + '-' + pad(i); hari.push({ i: i, ds: ds, w: new Date(viewY, viewM, i).getDay(), hl: hol[ds] || '', es: dataEntri(o.nama, ds) }); }
+  if (!hari.some(h => h.es.length)) return alert('Tiada jadual anda pada ' + bulan + '.');
+  let isi = '';
+  if (kal) {
+    const sel = Array((hari[0].w + 6) % 7).fill(null).concat(hari); while (sel.length % 7) sel.push(null);
+    isi = '<table class="kal"><thead><tr>' + [1, 2, 3, 4, 5, 6, 0].map(d => '<th>' + HARI[d] + '</th>').join('') + '</tr></thead><tbody>';
+    for (let r = 0; r < sel.length; r += 7) isi += '<tr>' + sel.slice(r, r + 7).map(h => !h ? '<td class="x"></td>' : '<td class="' + (h.hl ? 'hol' : h.w % 6 === 0 ? 'wk' : '') + '"><div class="t">' + h.i + (h.hl ? '<small>' + esc(h.hl) + '</small>' : '') + '</div>' +
+      h.es.map(e => '<div class="e' + (e.meet ? ' m' : '') + '"><b>' + esc(e.masa) + '</b> ' + esc(e.teks) + (e.lokasi ? ' <i>(' + esc(e.lokasi) + ')</i>' : '') + '</div>').join('') + '</td>').join('') + '</tr>';
+    isi += '</tbody></table>';
+  } else {
+    isi = '<table class="sen"><thead><tr><th style="width:15%">Tarikh</th><th style="width:17%">Masa</th><th>Perkara</th><th style="width:20%">Lokasi</th></tr></thead>';
+    hari.filter(h => h.es.length || h.hl).forEach(h => {
+      const tk = '<b>' + pad(h.i) + '/' + pad(viewM + 1) + '/' + viewY + '</b><br>' + HARI[h.w], n = Math.max(1, h.es.length);
+      isi += '<tbody>' + (h.es.length ? h.es : [null]).map((e, k) => '<tr>' + (k ? '' : '<td rowspan="' + n + '"' + (h.hl ? ' class="hol"' : '') + '>' + tk + (h.hl && h.es.length ? '<br><small>' + esc(h.hl) + '</small>' : '') + '</td>') +
+        (e ? '<td>' + esc(e.masa) + '</td><td>' + (e.jenis ? '<small class="j">' + esc(e.jenis) + '</small><br>' : '') + esc(e.teks) + '</td><td>' + esc(e.lokasi || '-') + '</td>' : '<td colspan="3" class="hol">Cuti umum: ' + esc(h.hl) + '</td>') + '</tr>').join('') + '</tbody>';
+    });
+    isi += '</table>';
+  }
+  const w = window.open('', '_blank'); if (!w) return alert('Benarkan tetingkap timbul (pop-up) untuk mencetak PDF.');
+  const tarikh = new Date().toLocaleDateString('ms-MY', { day: 'numeric', month: 'long', year: 'numeric' }), sub = [o.jawatan, o.gred].filter(Boolean).join(' · ');
+  w.document.write('<!DOCTYPE html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Pergerakan ' + esc(bulan) + ' - ' + esc(o.nama) + '</title><style>' +
+    '@page{size:A4 ' + (kal ? 'landscape;margin:9mm' : 'portrait;margin:14mm') + '}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0 auto;padding:14px;max-width:' + (kal ? '279mm' : '196mm') + ';-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+    '.noprint{display:flex;gap:8px;justify-content:flex-end;margin-bottom:12px}.noprint button{padding:9px 16px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer}.noprint .p{background:#0f766e;color:#fff;border-color:#0f766e}' +
+    '.h{border-bottom:2px solid #0f766e;padding-bottom:7px;margin-bottom:9px;display:flex;justify-content:space-between;gap:16px;align-items:flex-end}.h h1{font-size:14pt;margin:0 0 4px;color:#0f766e}.h p{margin:1px 0;font-size:9.5pt}.h .r{text-align:right;color:#475569;white-space:nowrap}' +
+    'table{width:100%;border-collapse:collapse}th{background:#0f766e;color:#fff;text-align:left;font-size:9.5pt;padding:5px 7px;border:1px solid #0f766e}td{border:1px solid #94a3b8;vertical-align:top}' +
+    '.sen td{padding:5px 7px;font-size:9.5pt;line-height:1.35;overflow-wrap:anywhere}.sen tbody{break-inside:avoid}.sen thead{display:table-header-group}.sen small{color:#475569}.j{font-weight:700;color:#6d28d9!important}td.hol{background:#fef2f2;color:#b91c1c}' +
+    '.kal{table-layout:fixed}.kal th{text-align:center}.kal tr{break-inside:avoid}.kal td{height:27mm;padding:3px 4px;font-size:7.6pt;line-height:1.25;overflow-wrap:anywhere}.kal td.x{background:#f1f5f9}.kal td.wk{background:#f8fafc}.kal td.hol{color:#111}' +
+    '.t{font-weight:700;font-size:9.5pt;margin-bottom:2px}.t small{font-size:6.8pt;color:#b91c1c;margin-left:4px}.e{border-left:2px solid #0f766e;padding-left:3px;margin-bottom:2.5px}.e.m{border-color:#6d28d9}.e i{color:#475569}' +
+    '.f{font-size:8pt;color:#64748b;margin-top:7px}@media print{.noprint{display:none!important}body{padding:0;max-width:none}}</style></head><body>' +
+    '<div class="noprint"><button onclick="window.close()">Tutup</button><button class="p" onclick="window.print()">Cetak / Simpan PDF</button></div><div id="k">' +
+    '<div class="h"><div><h1>' + (kal ? 'JADUAL' : 'AGENDA') + ' PERGERAKAN PEGAWAI</h1><p><b>' + esc(o.nama) + '</b></p><p>' + esc(sub) + '</p><p>' + esc(o.cawangan || '') + '</p></div><div class="r"><p style="font-size:13pt;color:#111"><b>' + esc(bulan) + '</b></p><p>Bahagian Perkhidmatan Kejuruteraan</p><p>JKN Pulau Pinang</p></div></div>' +
+    isi + '<div class="f">Dijana daripada EngHub Penang pada ' + tarikh + '.</div></div>' +
+    // Kalendar dikecilkan sedikit jika bulan itu padat, supaya muat satu muka A4.
+    '<script>window.onload=function(){' + (kal ? 'var k=document.getElementById("k"),mm=96/25.4,z=1;k.style.width=(279*mm)+"px";while(k.getBoundingClientRect().height>190*mm&&z>0.6){z-=0.04;k.style.zoom=z;k.style.width=(279*mm/z)+"px";}' : '') + 'setTimeout(function(){window.print();},500);};<\/script></body></html>');
+  w.document.close();
 }
 function renderMonthly() {
   $('mLabel').textContent = BULAN_PENUH[viewM] + ' ' + viewY; if ($('mJump')) $('mJump').value = '';
@@ -2264,7 +2306,8 @@ function mxGeser(d) { const w = $('mxWrap'); if (w) w.scrollBy({ left: d * Math.
 })();
 function renderAgenda(offs, days, td, mk, hol) {
   const isCur = td.slice(0, 7) === mk;
-  if (agKey !== mk) { agKey = mk; agOpen.clear(); if (isCur) { agOpen.add(td); const e = new Date(); e.setDate(e.getDate() + 1); agOpen.add(e.getFullYear() + '-' + pad(e.getMonth() + 1) + '-' + pad(e.getDate())); } }
+  const kunci = mk + (plnOnlyMe ? '|saya' : '');
+  if (agKey !== kunci) { agKey = kunci; agOpen.clear(); if (plnOnlyMe) { for (let i = 1; i <= days; i++) agOpen.add(mk + '-' + pad(i)); } else if (isCur) { agOpen.add(td); const e = new Date(); e.setDate(e.getDate() + 1); agOpen.add(e.getFullYear() + '-' + pad(e.getMonth() + 1) + '-' + pad(e.getDate())); } }
   let h = '';
   for (let i = 1; i <= days; i++) {
     const ds = mk + '-' + pad(i), d = new Date(viewY, viewM, i), hl = hol[ds], wk = d.getDay() === 0 || d.getDay() === 6;
