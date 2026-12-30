@@ -64,7 +64,9 @@ const CUTI_PP = {
 /* ------------------------------------------------------------------ */
 const LAUNCHER_URL = 'https://faizsyazwan05.github.io/EngHub-Penang/';
 
-function doGet() {
+function doGet(e) {
+  // Pautan e-mel pengesahan memo keluar pejabat: ?sah=<ID memo>
+  if (e && e.parameter && e.parameter.sah) return _halamanSah_(String(e.parameter.sah));
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle(APP_NAME + ' · JKN Pulau Pinang')
     .setFaviconUrl(LAUNCHER_URL + 'favicon-32.png')
@@ -1398,7 +1400,7 @@ function deletePautan(token, id) {
 /* ================================================================== */
 const SH_MASUK = 'Surat Masuk', SH_KELUAR = 'Surat Keluar', SH_TETAPAN = 'Tetapan Surat';
 const MASUK_HEADERS = ['ID', 'No Rujukan', 'Tarikh Surat', 'Tarikh Terima', 'Daripada', 'Perkara', 'Fail ID', 'Arahan KJ', 'Cawangan Tindakan', 'Pegawai Tindakan', 'Tarikh Akhir', 'Status', 'Maklum Balas', 'Didaftar Oleh', 'Dicipta', 'Dikemas Kini', 'Arahan Oleh'];
-const KELUAR_HEADERS = ['ID', 'No Rujukan', 'Tarikh', 'Penerima', 'Alamat', 'UP', 'Salam', 'Perkara', 'Isi', 'SK', 'Cawangan', 'Penyedia', 'Penyemak', 'Status', 'Doc ID', 'PDF ID', 'Lampiran ID', 'Ulasan', 'Emel', 'Guna Cop', 'Dihantar', 'Disemak', 'Dicipta', 'Dikemas Kini', 'Jenis'];
+const KELUAR_HEADERS = ['ID', 'No Rujukan', 'Tarikh', 'Penerima', 'Alamat', 'UP', 'Salam', 'Perkara', 'Isi', 'SK', 'Cawangan', 'Penyedia', 'Penyemak', 'Status', 'Doc ID', 'PDF ID', 'Lampiran ID', 'Ulasan', 'Emel', 'Guna Cop', 'Dihantar', 'Disemak', 'Dicipta', 'Dikemas Kini', 'Jenis', 'Program ID'];
 // Kepala surat ikut format rasmi JKN Pulau Pinang: lajur kiri (alamat) dan lajur kanan (hubungan), dipisahkan baris "||".
 const KEPALA_SURAT_LALAI = 'JABATAN KESIHATAN NEGERI\nPULAU PINANG\nJalan Residensi\n10450 Georgetown\nPulau Pinang\nMALAYSIA\n||\nTel.  : 604 – 262 5533\nFaks : 604 – 228 0325 (PENGURUSAN)\n604 – 228 0712 (PERUBATAN)\n604 – 262 1372 (KESIHATAN AWAM)\n604 – 261 2389 (KES. & KUALITI MAKANAN)\n604 – 229 2386 (PERGIGIAN)\n604 – 228 0314 (FARMASI)\nLaman Web : http://jknpenang.moh.gov.my\nE-mel : jknpenang@moh.gov.my';
 const KEPALA_LAMA_ = 'KEMENTERIAN KESIHATAN MALAYSIA\nJABATAN KESIHATAN NEGERI PULAU PINANG\nBAHAGIAN PERKHIDMATAN KEJURUTERAAN\nJalan Residensi, 10450 Georgetown, Pulau Pinang\nTel: 604-217 5100   Laman sesawang: jknpenang.moh.gov.my';
@@ -1503,11 +1505,11 @@ function _appUrl_() {
   let url = ''; try { url = ScriptApp.getService().getUrl() || ''; } catch (e) {}
   return url.replace('https://script.google.com/macros/s/', 'https://script.google.com/a/macros/moh.gov.my/s/');
 }
-function _hantarEmel_(namaList, subjek, badan, dari) {
+function _hantarEmel_(namaList, subjek, badan, dari, tambahan) {
   const url = _appUrl_();
   namaList.forEach(n => {
     const em = _emelNama_(n); if (!em || em.indexOf('@') < 0) return;
-    try { _mel_({ to: em, subject: APP_NAME + ': ' + subjek, body: 'Salam ' + n + ',\n\n' + badan + (url ? '\n\nBuka EngHub: ' + url : '') + '\n\n(E-mel automatik EngHub Penang)' }, dari); } catch (e) {}
+    try { _mel_(Object.assign({ to: em, subject: APP_NAME + ': ' + subjek, body: 'Salam ' + n + ',\n\n' + badan + (url ? '\n\nBuka EngHub: ' + url : '') + '\n\n(E-mel automatik EngHub Penang)' }, tambahan || {}), dari); } catch (e) {}
   });
 }
 
@@ -1521,7 +1523,7 @@ function _mapKeluar_(r) {
   return { id: r.id, noRujukan: r.norujukan || '', tarikh: _nd_(r.tarikh), penerima: r.penerima || '', alamat: r.alamat || '', up: r.up || '', salam: r.salam || 'Tuan/Puan,',
     perkara: r.perkara || '', isi: r.isi || '', sk: r.sk || '', cawangan: r.cawangan || '', penyedia: r.penyedia || '', penyemak: r.penyemak || '', status: r.status || 'Draf',
     docUrl: _urlDoc_(r.docid), pdfUrl: _urlFail_(r.pdfid), lampiranUrl: _urlFail_(r.lampiranid), ulasan: r.ulasan || '', emel: r.emel === 'Ya', gunaCop: r.gunacop !== 'Tidak',
-    dihantar: r.dihantar || '', disemak: r.disemak || '', dicipta: r.dicipta || '', jenis: r.jenis === 'Memo' ? 'Memo' : 'Surat' };
+    dihantar: r.dihantar || '', disemak: r.disemak || '', dicipta: r.dicipta || '', jenis: r.jenis === 'Memo' ? 'Memo' : 'Surat', programId: r.programid || '', dikemaskini: r.dikemaskini || '' };
 }
 
 function getSurat(token) {
@@ -1530,7 +1532,7 @@ function getSurat(token) {
   const masuk = _table_(_sheetBuat_(SH_MASUK, MASUK_HEADERS)).rows.map(_mapMasuk_)
     .filter(m => tadbir || m.cawangan.indexOf(caw) > -1 || m.pegawai.indexOf(me) > -1).reverse();
   const keluar = _table_(_sheetBuat_(SH_KELUAR, KELUAR_HEADERS)).rows.map(_mapKeluar_)
-    .filter(k => admin || tadbir || k.penyedia === me || k.penyemak === me || (k.cawangan === caw && /ketua/i.test(s.f.peranan))).reverse();
+    .filter(k => admin || tadbir || k.penyedia === me || k.penyemak === me || (k.cawangan === caw && /ketua/i.test(s.f.peranan)) || (k.programId && k.status === 'Diluluskan' && k.penerima.split('\n').indexOf(me) > -1)).reverse();
   const tet = _tetapanSurat_(), em = s.emel;
   return { success: true, masuk: masuk, keluar: keluar, penyemak: _penyemakList_(), bolehDaftar: tadbir, admin: admin, bolehTetapan: _ada_(s.f, 'tetapanSurat'),
     tetapan: { kepala: _kepalaSurat_(tet), adaLogo: !!tet.logoId, lakaranLogo: tet.logoLak || '' },
@@ -1706,12 +1708,13 @@ function _binaMemo_(k, docId, lulus) {
   if (tet.logoId) _imejMuat_(p0, tet.logoId, 90, 72);
   P('KEMENTERIAN KESIHATAN MALAYSIA', { sz: 5.5, b: true, al: AL.CENTER });
   P('JABATAN KESIHATAN NEGERI PULAU PINANG', { sz: 5.5, b: true, al: AL.CENTER }); P('');
-  P('JABATAN KESIHATAN NEGERI PULAU PINANG', { b: true, al: AL.CENTER });
-  P('BAHAGIAN PERKHIDMATAN KEJURUTERAAN', { b: true, al: AL.CENTER }); P('', { sz: 6 });
+  const kp = !!k.programId; // memo keluar pejabat (dari tab Program) ikut contoh formatnya sendiri
+  const tajuk = ['JABATAN KESIHATAN NEGERI PULAU PINANG', 'BAHAGIAN PERKHIDMATAN KEJURUTERAAN']; if (kp) tajuk.reverse();
+  tajuk.forEach(l => P(l, { b: true, al: AL.CENTER })); P('', { sz: 6 });
   P('M E M O', { sz: 20, b: true, al: AL.CENTER }); P('', { sz: 6 });
 
   const kpd = String(k.penerima || '').split('\n').map(x => x.trim()).filter(Boolean);
-  const kepada = kpd.length > 1 ? kpd.map((x, i) => /^\d+\)/.test(x) ? x : (i + 1) + ') ' + x).join('\n') : (kpd[0] || ' ');
+  const kepada = kp ? kpd.join('\n') || ' ' : kpd.length > 1 ? kpd.map((x, i) => /^\d+\)/.test(x) ? x : (i + 1) + ') ' + x).join('\n') : (kpd[0] || ' ');
   const sk = String(k.sk || '').split('\n').map(x => x.trim()).filter(Boolean).join('\n') || ' ';
   // Dua jadual bertindan (Docs tidak menyokong gabung sel): 4 lajur untuk Kepada/Daripada, 2 lajur untuk Ruj/Perkara.
   const gaya = (t, lebar, tebal) => {
@@ -1728,14 +1731,16 @@ function _binaMemo_(k, docId, lulus) {
       }
     }
   };
-  gaya(b.appendTable([['Kepada', kepada, 'Tarikh', _tarikhPenuh_(k.tarikh) || ' '], ['Daripada', k.penyemak || ' ', 'Salinan Kepada', sk]]), [70, 190, 70, 120], () => false);
+  const pen = _pegawaiSemua_().find(x => _validNama_(x.nama) === k.penyemak);
+  gaya(b.appendTable([['Kepada', kepada, 'Tarikh', _tarikhPenuh_(k.tarikh) || ' '], ['Daripada', (kp ? _jawatanMemo_(pen, k.penyemak) : k.penyemak) || ' ', 'Salinan Kepada', sk]]), [70, 190, 70, 120], () => false);
   const t2 = b.appendTable([['Ruj. Kami', k.noRujukan || ' '], ['Perkara', String(k.perkara || ' ').split(/\s\|\s/).join('\n').toUpperCase()]]);
   gaya(t2, [70, 380], r => r === 1);
   try { const antara = t2.getPreviousSibling(); if (antara && antara.getType() === DocumentApp.ElementType.PARAGRAPH && !antara.asParagraph().getText()) antara.asParagraph().setFontSize(1).setSpacingAfter(0).setSpacingBefore(0).setLineSpacing(0.5); } catch (e) {}
   P('');
   P(k.salam || 'Tuan/Puan,'); P('');
-  _perenggan_(k.isi, true).forEach(x => { if (x.blok) P(x.t, { ind: 54 }); else P(x.n ? x.n + '.\t' + x.t : x.t, { al: AL.JUSTIFY }); P(''); });
-  P('Sekian.'); P('');
+  _perenggan_(k.isi, true).forEach(x => { if (x.blok) { const pr = P(x.t, { ind: 54 }); if (kp) _tebalLabel_(pr); } else P(x.n ? x.n + '.\t' + x.t : x.t, { al: AL.JUSTIFY }); P(''); });
+  P(kp ? 'Sekian, terima kasih.' : 'Sekian.'); P('');
+  if (kp) P('“MALAYSIA MADANI”', { b: true });
   P('“BERKHIDMAT UNTUK NEGARA”', { b: true }); P('');
   P('Saya yang menjalankan amanah,');
   const sp = P('');
@@ -1747,11 +1752,21 @@ function _binaMemo_(k, docId, lulus) {
   }
   if (!ada) { P(''); P(''); }
   P('(' + String(k.penyemak || 'NAMA PENANDATANGAN').toUpperCase() + ')', { b: true });
-  const pen = _pegawaiSemua_().find(x => _validNama_(x.nama) === k.penyemak);
-  if (pen && String(pen.tel || '').trim()) P('☎ ' + String(pen.tel).trim(), { sz: 9 });
-  if (pen && String(pen.email || '').trim()) P('✉ ' + String(pen.email).trim(), { sz: 9 });
+  if (pen && String(pen.tel || '').trim()) P((kp ? '☎ : ' : '☎ ') + String(pen.tel).trim(), { sz: kp ? SZ : 9 });
+  if (pen && String(pen.email || '').trim()) P((kp ? '✉ : ' : '✉ ') + String(pen.email).trim(), { sz: kp ? SZ : 9 });
   doc.saveAndClose();
   return doc.getId();
+}
+// "Daripada" dalam memo keluar pejabat ialah jawatan penandatangan, bukan nama.
+function _jawatanMemo_(pen, nama) {
+  if (!pen) return '';
+  if (/ketua jurutera/i.test(pen.peranan || '')) return 'Ketua Jurutera Negeri';
+  if (_penggantiKJHariIni_() === nama) return 'Pemangku Ketua Jurutera Negeri';
+  return String(pen.jawatan || '').trim() || 'Ketua Cawangan';
+}
+function _tebalLabel_(par) {
+  const t = par.editAsText(), re = /(^|[\r\n])([^\t\r\n:]+)\t:/g, s = par.getText(); let x;
+  while ((x = re.exec(s))) { const a = x.index + x[1].length; t.setBold(a, a + x[2].length - 1, true); }
 }
 // Pecahan perenggan rasmi: [{n: nombor atau 0, t: teks}]
 // Baris blok berinden: "Label   : nilai" jadi "Label<tab>: nilai"; baris sambungan tanpa ":" dijajarkan selepas ": ".
@@ -1788,6 +1803,7 @@ function saveSuratKeluar(token, d, lampiran) {
       lama = _rowObj_(sh, row);
       if (lama.penyedia !== me && !_isAdmin_(s.f.peranan)) return { success: false, message: 'Hanya penyedia surat boleh mengubahnya.' };
       if (lama.status === 'Diluluskan') return { success: false, message: 'Surat yang sudah diluluskan tidak boleh diubah.' };
+      if (lama.programid) return { success: false, message: 'Memo keluar pejabat hanya boleh diubah dari tab Program.' };
     }
     const rec = { norujukan: _teks_(d.noRujukan || ''), tarikh: _teks_(d.tarikh || Utilities.formatDate(new Date(), TZ_MY, 'yyyy-MM-dd')), penerima: d.penerima, alamat: d.alamat || '', up: d.up || '',
       salam: d.salam || 'Tuan/Puan,', perkara: d.perkara, isi: d.isi || '', sk: d.sk || '', jenis: d.jenis === 'Memo' ? 'Memo' : 'Surat', penyemak: d.penyemak || '', gunacop: d.gunaCop === false ? 'Tidak' : 'Ya', dikemaskini: now };
@@ -1807,6 +1823,7 @@ function hantarSemakan(token, id, penyemak, emel) {
     const r = _rowObj_(sh, row), me = _validNama_(s.f.nama);
     if (r.penyedia !== me && !_isAdmin_(s.f.peranan)) return { success: false, message: 'Hanya penyedia surat boleh menghantar untuk semakan.' };
     if (r.status === 'Diluluskan') return { success: false, message: 'Surat ini sudah diluluskan.' };
+    if (r.programid) return { success: false, message: 'Memo keluar pejabat hanya boleh dihantar dari tab Program.' };
     if (!_penyemakList_().some(p => p.nama === penyemak)) return { success: false, message: 'Pilih penyemak (Ketua Cawangan atau Ketua Jurutera).' };
     _writeFields_(sh, row, { penyemak: penyemak, status: 'Menunggu Semakan', emel: emel ? 'Ya' : 'Tidak', dihantar: new Date().toISOString(), ulasan: '' });
     const k = _mapKeluar_(Object.assign(r, { penyemak: penyemak }));
@@ -1819,28 +1836,33 @@ function hantarSemakan(token, id, penyemak, emel) {
 function semakSurat(token, id, keputusan, ulasan, gunaCop) {
   return _withLock_(() => {
     const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
-    const sh = _sheetBuat_(SH_KELUAR, KELUAR_HEADERS), row = _findRow_(sh, id); if (row < 0) return { success: false, message: 'Surat tidak dijumpai.' };
-    const r = _rowObj_(sh, row), me = _validNama_(s.f.nama);
-    if (r.penyemak !== me) return { success: false, message: 'Hanya penyemak yang dipilih boleh menyemak surat ini.' };
-    if (r.status !== 'Menunggu Semakan') return { success: false, message: 'Surat ini tidak menunggu semakan.' };
-    const k = _mapKeluar_(r), now = new Date().toISOString();
-    if (keputusan === 'Lulus') {
-      const tet = _tetapanSurat_();
-      if (!tet['ttdId:' + s.emel]) return { success: false, message: 'Muat naik tandatangan anda dahulu (menu Tandatangan & Cop).' };
-      const docId = _binaDoc_(k, r.docid, { email: s.emel, cop: gunaCop !== false });
-      const pdf = DriveApp.getFileById(docId).getAs('application/pdf').setName('Surat Keluar - ' + (k.noRujukan || id) + '.pdf');
-      const pdfId = _folderSurat_('Surat Keluar').createFile(pdf).getId();
-      _writeFields_(sh, row, { status: 'Diluluskan', pdfid: pdfId, ulasan: String(ulasan || ''), disemak: now, gunacop: gunaCop === false ? 'Tidak' : 'Ya' });
-      _notify_([r.penyedia], 'surat', 'Surat keluar diluluskan', k.perkara + ' (oleh ' + me + ')', 'tab6', id);
-      if (k.emel) _hantarEmel_([r.penyedia], 'Surat keluar diluluskan: ' + k.perkara, 'Surat keluar anda telah diluluskan dan ditandatangani oleh ' + me + '.\n\nPerkara: ' + k.perkara + '\nPDF: ' + _urlFail_(pdfId) + (ulasan ? '\nUlasan: ' + ulasan : ''), me);
-      return { success: true, pdfUrl: _urlFail_(pdfId) };
-    }
-    if (!String(ulasan || '').trim()) return { success: false, message: 'Nyatakan ulasan untuk pembetulan.' };
-    _writeFields_(sh, row, { status: 'Dikembalikan', ulasan: String(ulasan), disemak: now });
-    _notify_([r.penyedia], 'surat', 'Surat keluar dikembalikan untuk pembetulan', k.perkara + ': ' + ulasan, 'tab6', id);
-    if (k.emel) _hantarEmel_([r.penyedia], 'Surat keluar perlu pembetulan: ' + k.perkara, me + ' mengembalikan surat keluar anda untuk pembetulan.\n\nPerkara: ' + k.perkara + '\nUlasan: ' + ulasan + '\nDraf: ' + _urlDoc_(r.docid), me);
-    return { success: true };
+    return _putusSemak_(id, { nama: _validNama_(s.f.nama), emel: s.emel }, keputusan, ulasan, gunaCop);
   });
+}
+// Teras kelulusan: digunakan oleh semakan dalam EngHub dan halaman pengesahan dari e-mel. siapa = {nama, emel} pegawai yang sudah dikenal pasti.
+function _putusSemak_(id, siapa, keputusan, ulasan, gunaCop, versi) {
+  const sh = _sheetBuat_(SH_KELUAR, KELUAR_HEADERS), row = _findRow_(sh, id); if (row < 0) return { success: false, message: 'Surat tidak dijumpai.' };
+  const r = _rowObj_(sh, row), me = siapa.nama, k = _mapKeluar_(r), now = new Date().toISOString();
+  if (r.penyemak !== me) return { success: false, message: 'Hanya penyemak yang dipilih boleh menyemak surat ini.' };
+  if (r.status !== 'Menunggu Semakan') return { success: false, message: 'Surat ini tidak menunggu semakan.' };
+  if (versi != null && versi !== k.dikemaskini) return { success: false, message: 'Memo ini telah diubah selepas anda membukanya. Muat semula halaman untuk melihat versi terkini.' };
+  const memoKP = !!k.programId, jn = memoKP ? 'Memo keluar pejabat' : 'Surat keluar', emel = k.emel || memoKP;
+  if (keputusan === 'Lulus') {
+    if (memoKP) gunaCop = false;
+    if (!_tetapanSurat_()['ttdId:' + siapa.emel]) return { success: false, message: 'Muat naik tandatangan anda dahulu (menu Tandatangan & Cop).' };
+    const docId = _binaDoc_(k, r.docid, { email: siapa.emel, cop: gunaCop !== false });
+    const pdf = DriveApp.getFileById(docId).getAs('application/pdf').setName(memoKP ? _namaPdfMemo_(k) : 'Surat Keluar - ' + (k.noRujukan || id) + '.pdf');
+    const pdfId = _folderSurat_('Surat Keluar').createFile(pdf).getId();
+    _writeFields_(sh, row, { status: 'Diluluskan', docid: docId, pdfid: pdfId, ulasan: String(ulasan || ''), disemak: now, gunacop: gunaCop === false ? 'Tidak' : 'Ya' });
+    _notify_([r.penyedia], 'surat', jn + (memoKP ? ' disahkan' : ' diluluskan'), k.perkara + ' (oleh ' + me + ')', 'tab6', id);
+    if (emel) _hantarEmel_([r.penyedia], jn + (memoKP ? ' disahkan: ' : ' diluluskan: ') + k.perkara, jn + ' anda telah ' + (memoKP ? 'disahkan' : 'diluluskan') + ' dan ditandatangani oleh ' + me + '.\n\nPerkara: ' + k.perkara + '\nPDF: ' + (memoKP ? 'dilampirkan bersama e-mel ini' : _urlFail_(pdfId)) + (ulasan ? '\nUlasan: ' + ulasan : ''), me, memoKP ? { attachments: [pdf] } : null);
+    return { success: true, pdfUrl: _urlFail_(pdfId) };
+  }
+  if (!String(ulasan || '').trim()) return { success: false, message: 'Nyatakan ulasan untuk pembetulan.' };
+  _writeFields_(sh, row, { status: 'Dikembalikan', ulasan: String(ulasan), disemak: now });
+  _notify_([r.penyedia], 'surat', jn + ' dikembalikan untuk pembetulan', k.perkara + ': ' + ulasan, 'tab6', id);
+  if (emel) _hantarEmel_([r.penyedia], jn + ' perlu pembetulan: ' + k.perkara, me + ' mengembalikan ' + jn.toLowerCase() + ' anda untuk pembetulan.\n\nPerkara: ' + k.perkara + '\nUlasan: ' + ulasan + (memoKP ? '\n\nBuka tab Program atau Surat dalam EngHub untuk membetulkan dan menghantar semula.' : '\nDraf: ' + _urlDoc_(r.docid)), me);
+  return { success: true };
 }
 function deleteSuratKeluar(token, id) {
   return _withLock_(() => {
@@ -1852,6 +1874,111 @@ function deleteSuratKeluar(token, id) {
     if (r.docid) { try { DriveApp.getFileById(r.docid).setTrashed(true); } catch (e) {} }
     sh.deleteRow(row); return { success: true };
   });
+}
+
+// ---------- Memo keluar pejabat (dari tab Program) ----------
+// Disimpan sebagai Memo dalam Surat Keluar dengan Program ID, jadi senarai, semakan dan notifikasi sedia ada terus digunakan.
+const _namaPdfMemo_ = k => 'Memo Keluar Pejabat - ' + k.perkara.replace(/[\\\/:*?"<>|\n]+/g, ' ').slice(0, 90).trim() + '.pdf';
+function hantarMemoProgram(token, d) {
+  return _withLock_(() => {
+    const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+    d = d || {};
+    const me = _validNama_(s.f.nama), admin = _isAdmin_(s.f.peranan), now = new Date().toISOString();
+    const shM = _sheet_(SHEETS.MESYUARAT), rm = shM ? _findRow_(shM, d.programId) : -1;
+    if (rm < 0) return { success: false, message: 'Program tidak dijumpai.' };
+    const m = _mapMeeting_(_rowObj_(shM, rm));
+    if (!admin && m.pencipta !== me && _invitedNames_(m.pegawaiTerlibat).indexOf(me) < 0) return { success: false, message: 'Hanya pegawai yang terlibat dalam program ini boleh menjana memo.' };
+    const sah = _pegawaiSemua_().map(p => _validNama_(p.nama)), hadir = Array.from(new Set(d.pegawai || [])).filter(n => sah.indexOf(n) > -1);
+    if (!hadir.length) return { success: false, message: 'Tandakan sekurang-kurangnya seorang pegawai yang hadir.' };
+    if (!String(d.perkara || '').trim() || !String(d.isi || '').trim()) return { success: false, message: 'Isi perkara dan kandungan memo.' };
+    const pen = _penyemakList_().find(p => p.nama === d.penyemak);
+    if (!pen) return { success: false, message: 'Pilih Ketua Cawangan atau Ketua Jurutera untuk mengesahkan memo.' };
+    if (!/jurutera/i.test(pen.peranan) && (pen.nama === me || hadir.indexOf(pen.nama) > -1)) return { success: false, message: 'Ketua Cawangan yang turut keluar pejabat tidak boleh mengesahkan memo sendiri. Pilih Ketua Jurutera.' };
+    const sh = _sheetBuat_(SH_KELUAR, KELUAR_HEADERS); let row = -1, lama = null;
+    if (d.id) {
+      row = _findRow_(sh, d.id); if (row < 0) return { success: false, message: 'Memo tidak dijumpai.' };
+      lama = _rowObj_(sh, row);
+      if (lama.programid !== d.programId) return { success: false, message: 'Memo ini bukan untuk program tersebut.' };
+      if (lama.penyedia !== me && !admin) return { success: false, message: 'Hanya pemohon boleh mengubah memo ini.' };
+      if (lama.status === 'Diluluskan') return { success: false, message: 'Memo yang sudah disahkan tidak boleh diubah.' };
+    }
+    const rec = { norujukan: _teks_(d.noRujukan || ''), tarikh: _teks_(_nd_(d.tarikh) || _hariIni_()), penerima: hadir.join('\n'), alamat: '', up: '', salam: 'Tuan/Puan,', perkara: _teks_(String(d.perkara).trim()), isi: String(d.isi),
+      sk: _teks_(d.sk || ''), jenis: 'Memo', programid: d.programId, penyemak: pen.nama, gunacop: 'Tidak', emel: 'Ya', status: 'Menunggu Semakan', ulasan: '', dihantar: now, dikemaskini: now };
+    const id = lama ? d.id : _newId_('SK'), pemohon = lama ? lama.penyedia : me;
+    if (!lama) Object.assign(rec, { id: id, cawangan: _cawPengguna_(s.f), penyedia: me, dicipta: now });
+    const k = _mapKeluar_(Object.assign({}, lama || {}, rec, { norujukan: d.noRujukan || '', tarikh: _nd_(d.tarikh) || _hariIni_(), perkara: String(d.perkara).trim(), sk: d.sk || '' }));
+    rec.docid = _binaDoc_(k, lama ? lama.docid : '', null);
+    if (lama) _writeFields_(sh, row, rec); else _appendObj_(sh, rec);
+    _notify_([pen.nama], 'surat', 'Memo keluar pejabat menunggu pengesahan anda', k.perkara + ' (oleh ' + pemohon + ')', 'tab6', id);
+    const dihantar = _emelSahMemo_(k, id, pen, m, pemohon);
+    return { success: true, id: id, message: dihantar ? 'Memo dihantar kepada ' + pen.nama + ' melalui e-mel untuk pengesahan.' : 'Memo disimpan dan ' + pen.nama + ' dimaklumkan dalam EngHub, tetapi e-mel tidak dapat dihantar.' };
+  });
+}
+const _escH_ = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// E-mel kepada KC/KJ dengan butang ke halaman pengesahan. Tiada kelulusan berlaku hanya dengan membuka pautan.
+function _emelSahMemo_(k, id, pen, m, pemohon) {
+  const url = _appUrl_() + '?sah=' + encodeURIComponent(id);
+  const tkh = _fmtDate_(m.tarikh) + (m.tarikhTamat && m.tarikhTamat !== m.tarikh ? ' hingga ' + _fmtDate_(m.tarikhTamat) : '');
+  const info = [['Pemohon', pemohon], ['Perkara', k.perkara], ['Tarikh', tkh], ['Masa', m.masa || '-'], ['Tempat', m.lokasi || '-'], ['Pegawai hadir', k.penerima.split('\n').join(', ')]];
+  try {
+    if (!pen.email || pen.email.indexOf('@') < 0) return false;
+    _mel_({ to: pen.email, subject: APP_NAME + ': Pengesahan memo keluar pejabat - ' + k.perkara.replace(/\s+/g, ' ').slice(0, 120),
+      body: 'Salam ' + pen.nama + ',\n\n' + pemohon + ' memohon pengesahan memo keluar pejabat.\n\n' + info.map(x => x[0] + ': ' + x[1]).join('\n') + '\n\nSemak dan sahkan memo: ' + url + '\n\n(E-mel automatik EngHub Penang)',
+      htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1f2937;max-width:560px"><p>Salam ' + _escH_(pen.nama) + ',</p><p><b>' + _escH_(pemohon) + '</b> memohon pengesahan memo keluar pejabat.</p><table cellpadding="6" style="border-collapse:collapse;font-size:14px">' +
+        info.map(x => '<tr><td style="color:#6b7280;vertical-align:top;white-space:nowrap">' + x[0] + '</td><td>' + _escH_(x[1]) + '</td></tr>').join('') +
+        '</table><p style="margin:22px 0"><a href="' + _escH_(url) + '" style="background:#0f766e;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:8px;display:inline-block">Semak &amp; Sahkan Memo</a></p><p style="color:#6b7280;font-size:12px">Buka dengan akaun Google MOH anda (' + _escH_(pen.email) + '). Tandatangan digital anda dimasukkan ke dalam memo hanya selepas anda menandakan pengesahan.</p></div>' }, pemohon);
+    return true;
+  } catch (e) { console.error('E-mel memo gagal: ' + e.message); return false; }
+}
+// Pegawai dikenal pasti melalui akaun Google MOH yang sedang log masuk, bukan melalui pautan.
+function _siapaGoogle_() {
+  let em = ''; try { em = String(Session.getActiveUser().getEmail() || '').trim().toLowerCase(); } catch (e) {}
+  const f = em ? _cariPegawaiEmel_(em) : null;
+  return { emel: em, nama: f ? _validNama_(f.nama || f.name) : '' };
+}
+function sahkanMemo(id, versi, keputusan, ulasan) {
+  return _withLock_(() => {
+    const u = _siapaGoogle_(); if (!u.nama) return { success: false, message: 'Akaun Google MOH anda tidak dapat dikenal pasti.' };
+    const sh = _sheetBuat_(SH_KELUAR, KELUAR_HEADERS), row = _findRow_(sh, id);
+    if (row < 0 || !_rowObj_(sh, row).programid) return { success: false, message: 'Memo tidak dijumpai.' };
+    return _putusSemak_(id, u, keputusan === 'Lulus' ? 'Lulus' : 'Kembalikan', ulasan, false, String(versi || ''));
+  });
+}
+function _halamanSah_(id) {
+  const u = _siapaGoogle_(), sh = _sheetBuat_(SH_KELUAR, KELUAR_HEADERS), row = _findRow_(sh, id), r = row > 0 ? _rowObj_(sh, row) : null;
+  const papar = isi => HtmlService.createHtmlOutput(_kulitSah_(isi)).setTitle('Pengesahan Memo · ' + APP_NAME).setFaviconUrl(LAUNCHER_URL + 'favicon-32.png').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  const mesej = (t, b) => papar('<div class="kad tgh"><h2>' + t + '</h2><p>' + b + '</p><a class="btn" target="_top" href="' + _escH_(_appUrl_()) + '">Buka EngHub</a></div>');
+  if (!u.nama || !r || !r.programid || r.penyemak !== u.nama) return mesej('Memo tidak dapat dipaparkan', (u.emel ? 'Anda log masuk sebagai <b>' + _escH_(u.emel) + '</b>. ' : 'Akaun Google anda tidak dapat dikenal pasti. ') + 'Memo ini hanya boleh dibuka oleh KC atau KJ yang dipilih untuk mengesahkannya. Anda juga boleh log masuk ke EngHub dan mengesahkannya di menu Surat &gt; Surat Keluar.');
+  const k = _mapKeluar_(r);
+  if (k.status === 'Diluluskan') return mesej('Memo sudah disahkan', 'Memo <b>' + _escH_(k.perkara) + '</b> telah disahkan dan ditandatangani.');
+  if (k.status !== 'Menunggu Semakan') return mesej('Memo tidak menunggu pengesahan', 'Memo ini telah dikembalikan kepada pemohon untuk pembetulan.');
+  const tet = _tetapanSurat_(), lak = tet['ttdLak:' + u.emel] || '', ada = !!tet['ttdId:' + u.emel];
+  const pen = _pegawaiSemua_().find(x => _validNama_(x.nama) === k.penyemak) || {}, br = t => _escH_(t).replace(/\n/g, '<br>');
+  const isi = _perenggan_(k.isi, true).map(x => x.blok ? '<table class="bk">' + x.t.split('\n').map(l => { const a = l.trim().split(/\t?: /); return '<tr><td><b>' + _escH_(a.length > 1 ? a[0].trim() : '') + '</b></td><td>' + (a.length > 1 ? ':' : '') + '</td><td>' + _escH_(a.length > 1 ? a.slice(1).join(': ') : a[0]) + '</td></tr>'; }).join('') + '</table>' : '<p>' + (x.n ? x.n + '.&emsp;&emsp;' : '') + br(x.t) + '</p>').join('');
+  return papar('<div class="kad"><h2>Pengesahan memo keluar pejabat</h2><p class="kecil">Dimohon oleh <b>' + _escH_(k.penyedia) + '</b></p></div>' +
+    '<div class="kertas">' + (tet.logoLak ? '<img class="logo" src="' + _escH_(tet.logoLak) + '" alt="">' : '') + '<div class="kp">BAHAGIAN PERKHIDMATAN KEJURUTERAAN<br>JABATAN KESIHATAN NEGERI PULAU PINANG</div><h1>M E M O</h1>' +
+    '<table class="tb"><tr><td>Kepada</td><td>' + br(k.penerima) + '</td></tr><tr><td>Tarikh</td><td>' + _tarikhPenuh_(k.tarikh) + '</td></tr><tr><td>Daripada</td><td>' + _escH_(_jawatanMemo_(pen, k.penyemak)) + '</td></tr><tr><td>Salinan Kepada</td><td>' + br(k.sk) + '</td></tr><tr><td>Ruj. Kami</td><td>' + _escH_(k.noRujukan) + '</td></tr><tr><td><b>Perkara</b></td><td><b>' + _escH_(k.perkara.toUpperCase()) + '</b></td></tr></table>' +
+    '<p>' + _escH_(k.salam) + '</p>' + isi + '<p>Sekian, terima kasih.</p><p><b>“MALAYSIA MADANI”<br>“BERKHIDMAT UNTUK NEGARA”</b></p><p>Saya yang menjalankan amanah,</p><div class="ttd"><img id="ttd" hidden src="' + _escH_(lak) + '" alt="Tandatangan"><span id="belum">Tandatangan dipaparkan di sini selepas anda menandakan pengesahan</span></div><b>(' + _escH_(k.penyemak.toUpperCase()) + ')</b></div>' +
+    '<div class="kad" id="tindakan">' + (ada ? '<label class="tik"><input type="checkbox" id="tik"><span>Saya mengesahkan memo ini dan membenarkan tandatangan digital saya dimasukkan.</span></label><button class="btn" id="lulus" disabled>Sahkan &amp; Tandatangan</button>'
+      : '<p class="ralat">Tandatangan digital anda belum disimpan. Buka EngHub &gt; Surat &gt; Tandatangan &amp; Cop dahulu, kemudian muat semula halaman ini.</p><a class="btn" target="_blank" href="' + _escH_(_appUrl_()) + '">Buka EngHub</a>') +
+    '<details><summary>Kembalikan untuk pembetulan</summary><textarea id="ulasan" rows="3" placeholder="Nyatakan apa yang perlu dibetulkan"></textarea><button class="btn btn2" id="balik">Kembalikan kepada pemohon</button></details><p class="ralat" id="ralat" role="alert"></p></div>' +
+    '<script>(function(){var D=' + JSON.stringify({ id: k.id, v: k.dikemaskini, p: k.penyedia }).replace(/</g, '\\u003c') + ',g=function(i){return document.getElementById(i)},t=g("tik"),l=g("lulus");' +
+    'if(t)t.onchange=function(){l.disabled=!t.checked;g("ttd").hidden=!t.checked;g("belum").hidden=t.checked};' +
+    'function hantar(b,kep,u){var lama=b.textContent;b.disabled=true;b.textContent="Memproses...";g("ralat").textContent="";var gagal=function(m){b.disabled=false;b.textContent=lama;g("ralat").textContent=m};' +
+    'google.script.run.withFailureHandler(function(e){gagal("Ralat: "+(e.message||e))}).withSuccessHandler(function(r){if(!r||!r.success)return gagal((r&&r.message)||"Gagal.");' +
+    'var x=g("tindakan");x.textContent="";var h=document.createElement("h2");h.textContent=kep==="Lulus"?"Memo telah disahkan":"Memo telah dikembalikan";var p=document.createElement("p");p.textContent="Makluman telah dihantar kepada "+D.p+" melalui e-mel dan notifikasi EngHub.";x.appendChild(h);x.appendChild(p);if(r.pdfUrl){var a=document.createElement("a");a.className="btn";a.target="_blank";a.href=r.pdfUrl;a.textContent="Lihat PDF";x.appendChild(a)}}).sahkanMemo(D.id,D.v,kep,u)}' +
+    'if(l)l.onclick=function(){if(t.checked)hantar(l,"Lulus","")};g("balik").onclick=function(){var u=g("ulasan").value.trim();if(!u){g("ralat").textContent="Nyatakan ulasan pembetulan.";return}hantar(g("balik"),"Kembalikan",u)}})()</script>');
+}
+function _kulitSah_(isi) {
+  return '<!DOCTYPE html><html lang="ms"><head><meta charset="utf-8"><base target="_top"><style>*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#eef1f5;color:#111827;font:15px/1.5 Arial,sans-serif;padding:16px}.kad,.kertas{max-width:720px;margin:0 auto 14px;background:#fff;border-radius:12px;padding:18px}.kertas{padding:28px;font-size:14px;overflow-wrap:anywhere}h2{font-size:18px;margin:0 0 6px}p{margin:0 0 14px}.kad p{margin-bottom:10px}.kecil{color:#4b5563;font-size:13px}.tgh{text-align:center;margin-top:12vh}.logo{display:block;margin:0 auto 10px;max-height:72px}.kp{text-align:center;font-weight:700}h1{text-align:center;font-size:26px;margin:8px 0 14px}.tb{width:100%;border-collapse:collapse;margin-bottom:16px}.tb td{border:1px solid #111;padding:5px 7px;vertical-align:top}.tb td:first-child{width:92px}.bk{margin:0 0 14px 24px}.bk td{padding:2px 8px 2px 0;vertical-align:top}.ttd{min-height:84px;display:flex;align-items:center}.ttd img{max-height:76px;max-width:190px}.ttd span{border:1.5px dashed #9ca3af;color:#6b7280;font-size:12px;padding:12px;border-radius:6px}.tik{display:flex;gap:12px;align-items:flex-start;font-weight:700;margin-bottom:14px;cursor:pointer}.tik input{width:24px;height:24px;flex:none;accent-color:#0f766e}.btn{display:inline-block;background:#0f766e;color:#fff;border:0;border-radius:8px;padding:12px 20px;font:700 15px Arial,sans-serif;text-decoration:none;cursor:pointer}.btn:disabled{background:#cbd5e1;color:#475569;cursor:default}.btn2{background:#b91c1c}details{margin-top:18px}summary{cursor:pointer;color:#4b5563;padding:6px 0}textarea{width:100%;font:inherit;padding:10px;border:1px solid #9ca3af;border-radius:8px;margin:8px 0}.ralat{color:#b91c1c;font-weight:700}@media(max-width:560px){body{padding:8px}.kertas{padding:18px 14px}}</style></head><body>' + isi + '</body></html>';
+}
+// PDF memo yang sudah disahkan untuk pemohon, penandatangan dan pegawai dalam memo (tanpa perlu akses folder Drive).
+function muatPdfMemo(token, id) {
+  const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+  const sh = _sheetBuat_(SH_KELUAR, KELUAR_HEADERS), row = _findRow_(sh, id), r = row > 0 ? _rowObj_(sh, row) : null, me = _validNama_(s.f.nama);
+  if (!r || !r.programid || !r.pdfid) return { success: false, message: 'PDF memo tidak dijumpai.' };
+  if (!_isAdmin_(s.f.peranan) && [r.penyedia, r.penyemak].concat(String(r.penerima).split('\n')).indexOf(me) < 0) return { success: false, message: 'Tiada kebenaran.' };
+  return { success: true, nama: _namaPdfMemo_(_mapKeluar_(r)), data: Utilities.base64Encode(DriveApp.getFileById(r.pdfid).getBlob().getBytes()) };
 }
 
 // ---------- Tandatangan, cop & kepala surat ----------
