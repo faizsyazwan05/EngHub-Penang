@@ -2454,7 +2454,7 @@ function renderMeetings() {
       '<button type="button" class="btn btn-sm" onclick="openRsvpList(\'' + m.id + '\')">' + names.length + ' pegawai · ' + h + ' hadir</button>' +
       (inv && kelas !== 'mtg-done' ? '<button type="button" class="btn btn-sm ' + (rs === 'Hadir' ? 'btn-primary' : '') + '" onclick="setRsvp(\'' + m.id + '\',\'Hadir\')">Hadir</button><button type="button" class="btn btn-sm ' + (rs === 'Tidak Hadir' ? 'btn-danger' : '') + '" onclick="setRsvp(\'' + m.id + '\',\'Tidak Hadir\')">Tidak</button>' : '') +
       (rs === 'Hadir' || mCnt > 0 ? '<button type="button" class="btn btn-sm" onclick="openMinit(\'' + m.id + '\')">Minit' + (mCnt ? ' (' + mCnt + ')' : '') + '</button>' : '') +
-      memoButang(m, inv || mgr, kelas === 'mtg-done') +
+      memoButang(m, inv || mgr) +
       (mgr ? '<button type="button" class="btn btn-sm btn-ico" onclick="openMeetingEdit(\'' + m.id + '\')" title="Edit">' + ic('edit') + '</button><button type="button" class="btn btn-sm btn-ico btn-danger" onclick="deleteMeeting(\'' + m.id + '\')" title="Padam">' + ic('trash') + '</button>' : '') +
       '</div></div>';
   };
@@ -2477,7 +2477,7 @@ function renderMeetings() {
 let MM = { prog: '', id: '', peg: new Set() };
 const MM_RUJ = 'JKNPP.6/600-3/1/4 JILID(2) BIL.(   )';
 const memoProg = id => ((SURAT && SURAT.keluar) || []).filter(k => k.programId === id);
-function memoButang(m, boleh, selesai) {
+function memoButang(m, boleh) {
   if (!SURAT) return '';
   const my = CURRENT_USER.nama, L = memoProg(m.id);
   let h = L.map(k => {
@@ -2487,7 +2487,7 @@ function memoButang(m, boleh, selesai) {
     if (k.penyedia === my) return '<button type="button" class="btn btn-sm" ' + a + ' onclick="openMemoProg(null,this.dataset.id)">' + ic('doc') + (k.status === 'Dikembalikan' ? ' Betulkan memo' : ' Memo menunggu pengesahan') + '</button>';
     return '';
   }).join('');
-  if (boleh && !selesai && !L.some(k => k.penyedia === my && k.status !== 'Diluluskan')) h += '<button type="button" class="btn btn-sm" data-id="' + esc(m.id) + '" onclick="openMemoProg(this.dataset.id)">' + ic('doc') + ' Jana memo</button>';
+  if (boleh && !L.some(k => k.penyedia === my && k.status !== 'Diluluskan')) h += '<button type="button" class="btn btn-sm" data-id="' + esc(m.id) + '" onclick="openMemoProg(this.dataset.id)">' + ic('doc') + ' Jana memo</button>';
   return h;
 }
 function masaMy(masa) {
