@@ -1186,6 +1186,28 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
   <div class="macts"><button type="button" class="btn" onclick="closeModal('meetModal')">Batal</button><button type="button" class="btn btn-primary" id="btnSaveMtg" onclick="submitMeeting()">Simpan</button></div>
 </div></div>
 
+<!-- MODAL: MEMO KELUAR PEJABAT -->
+<div class="overlay hidden" id="memoModal"><div class="modal modal-surat">
+  <button type="button" class="close-x" onclick="closeModal('memoModal')"><svg class="ic"><use href="#i-x"/></svg></button>
+  <h3>Memo Keluar Pejabat</h3>
+  <p class="muted" id="mmSub" style="font-size:12.5px;margin:-4px 0 12px"></p>
+  <div class="sk-mtab seg2"><button type="button" class="btn btn-sm on" id="mmMtF" onclick="mmTab('form')">Borang</button><button type="button" class="btn btn-sm" id="mmMtP" onclick="mmTab('prev')">Draf memo</button></div>
+  <div class="sk-split m-form" id="mmSplit"><div class="sk-form" oninput="lukisMemoProg()" onchange="lukisMemoProg()">
+  <div class="field"><label>Pegawai yang hadir bersama <span class="muted" id="mmCount" style="font-weight:600"></span></label>
+    <input type="search" id="mmCari" placeholder="Cari nama pegawai..." oninput="renderMmPeg()" style="width:100%;margin-bottom:6px;padding:8px 12px;border:1px solid var(--border);border-radius:10px;font:inherit;font-size:13px;background:var(--surface);color:var(--txt)">
+    <div class="cklist" id="mmPeg"></div></div>
+  <div class="field"><label>Disahkan oleh (KC / KJ)</label><select id="mmPenyemak"></select></div>
+  <div class="field"><label>Perkara</label><textarea id="mmPerkara" rows="2"></textarea></div>
+  <div class="field"><label>Kandungan memo</label><textarea id="mmTujuan" rows="4"></textarea><span class="muted" style="font-size:12px">Tarikh, masa dan tempat diambil daripada program.</span></div>
+  <div class="row">
+    <div class="field"><label>Ruj. Kami</label><input type="text" id="mmRuj"></div>
+    <div class="field"><label>Tarikh memo</label><input type="date" id="mmTarikh"></div>
+  </div>
+  <div class="field"><label>Salinan kepada (pilihan)</label><input type="text" id="mmSk"></div>
+  </div><div class="sk-prev"><div class="sk-prev-h"><span>Draf memo</span></div><div class="paper" id="mmPaper"></div></div></div>
+  <div class="macts"><button type="button" class="btn" onclick="closeModal('memoModal')">Batal</button><button type="button" class="btn btn-primary" id="btnMemo" onclick="submitMemoProg()">Hantar untuk Pengesahan</button></div>
+</div></div>
+
 <!-- MODAL: SENARAI PEGAWAI TERLIBAT & RSVP -->
 <div class="overlay hidden" id="rsvpModal" onclick="if(event.target===this)closeModal('rsvpModal')"><div class="modal">
   <button type="button" class="close-x" onclick="closeModal('rsvpModal')"><svg class="ic"><use href="#i-x"/></svg></button>
@@ -2432,6 +2454,7 @@ function renderMeetings() {
       '<button type="button" class="btn btn-sm" onclick="openRsvpList(\'' + m.id + '\')">' + names.length + ' pegawai · ' + h + ' hadir</button>' +
       (inv && kelas !== 'mtg-done' ? '<button type="button" class="btn btn-sm ' + (rs === 'Hadir' ? 'btn-primary' : '') + '" onclick="setRsvp(\'' + m.id + '\',\'Hadir\')">Hadir</button><button type="button" class="btn btn-sm ' + (rs === 'Tidak Hadir' ? 'btn-danger' : '') + '" onclick="setRsvp(\'' + m.id + '\',\'Tidak Hadir\')">Tidak</button>' : '') +
       (rs === 'Hadir' || mCnt > 0 ? '<button type="button" class="btn btn-sm" onclick="openMinit(\'' + m.id + '\')">Minit' + (mCnt ? ' (' + mCnt + ')' : '') + '</button>' : '') +
+      memoButang(m, inv || mgr, kelas === 'mtg-done') +
       (mgr ? '<button type="button" class="btn btn-sm btn-ico" onclick="openMeetingEdit(\'' + m.id + '\')" title="Edit">' + ic('edit') + '</button><button type="button" class="btn btn-sm btn-ico btn-danger" onclick="deleteMeeting(\'' + m.id + '\')" title="Padam">' + ic('trash') + '</button>' : '') +
       '</div></div>';
   };
@@ -2449,6 +2472,82 @@ function renderMeetings() {
       (selesai.length ? sec('Telah Selesai', selesai.length, 'selesai') + ikutBulan(selesai, 'mtg-done') : '');
   }
   $('meetingList').innerHTML = html;
+}
+/* MEMO KELUAR PEJABAT: dijana dari program, disahkan KC/KJ melalui e-mel atau tab Surat */
+let MM = { prog: '', id: '', peg: new Set() };
+const MM_RUJ = 'JKNPP.6/600-3/1/4 JILID(2) BIL.(   )';
+const memoProg = id => ((SURAT && SURAT.keluar) || []).filter(k => k.programId === id);
+function memoButang(m, boleh, selesai) {
+  if (!SURAT) return '';
+  const my = CURRENT_USER.nama, L = memoProg(m.id);
+  let h = L.map(k => {
+    const a = 'data-id="' + esc(k.id) + '"', oleh = k.penyedia === my ? '' : ' · ' + esc(shortName(k.penyedia));
+    if (k.status === 'Diluluskan') return '<button type="button" class="btn btn-sm" ' + a + ' onclick="pdfMemo(this)">' + ic('dl') + ' Memo PDF' + oleh + '</button>';
+    if (k.penyemak === my && k.status === 'Menunggu Semakan') return '<button type="button" class="btn btn-sm btn-primary" ' + a + ' onclick="openSemak(this.dataset.id)">Sahkan memo' + oleh + '</button>';
+    if (k.penyedia === my) return '<button type="button" class="btn btn-sm" ' + a + ' onclick="openMemoProg(null,this.dataset.id)">' + ic('doc') + (k.status === 'Dikembalikan' ? ' Betulkan memo' : ' Memo menunggu pengesahan') + '</button>';
+    return '';
+  }).join('');
+  if (boleh && !selesai && !L.some(k => k.penyedia === my && k.status !== 'Diluluskan')) h += '<button type="button" class="btn btn-sm" data-id="' + esc(m.id) + '" onclick="openMemoProg(this.dataset.id)">' + ic('doc') + ' Jana memo</button>';
+  return h;
+}
+function masaMy(masa) {
+  return String(masa || '').replace(/(\d{1,2}):(\d{2})\s*(AM|PM)/gi, (_, j, mn, ap) => { const pm = /pm/i.test(ap), h = +j % 12; return +j + '.' + mn + ' ' + (!pm ? 'pagi' : h === 0 ? 'tengah hari' : h < 7 ? 'petang' : 'malam'); }).replace(/\s*-\s*/, ' – ');
+}
+const tarikhHariMy = ds => tarikhPenuhMy(ds) + ' (' + HARI[new Date(ds + 'T00:00:00').getDay()] + ')';
+function mmBlok(m) {
+  return '\tTarikh   : ' + tarikhHariMy(m.tarikh) + (m.tarikhTamat && m.tarikhTamat !== m.tarikh ? ' hingga ' + tarikhHariMy(m.tarikhTamat) : '') + '\n\tMasa   : ' + (masaMy(m.masa) || '-') + '\n\tTempat   : ' + (String(m.lokasi || '').replace(/\s*\n\s*/g, ', ') || '-');
+}
+const MM_TUTUP = 'Perhatian dan kerjasama pihak Tuan/Puan berhubung perkara ini amatlah dihargai.';
+function openMemoProg(progId, memoId) {
+  if (!SURAT) { showToast('Data memo masih dimuatkan. Cuba sebentar lagi.'); return; }
+  const k = memoId ? SURAT.keluar.find(x => x.id === memoId) : null, m = DATA.mesyuarat.find(x => x.id === (k ? k.programId : progId));
+  if (!m) { if (k) openKeluar(k.id); return; }
+  if (k) bacaNotifRef(k.id);
+  const my = CURRENT_USER.nama, semua = m.pegawaiTerlibat === 'Semua Pegawai';
+  MM = { prog: m.id, id: k ? k.id : '', peg: new Set(k ? k.penerima.split('\n') : (semua ? [my] : invitedList(m).filter(n => (m.rsvp || {})[n] !== 'Tidak Hadir'))) };
+  const jn = (m.jenis || 'Mesyuarat'), tajuk = jn === 'Lain-lain' || m.aktiviti.toLowerCase().indexOf(jn.toLowerCase()) === 0 ? m.aktiviti : jn + ' ' + m.aktiviti;
+  $('mmSub').textContent = m.aktiviti + ' · ' + fmtRange(m.tarikh, m.tarikhTamat) + (m.masa ? ' · ' + m.masa : '') + (m.lokasi ? ' · ' + m.lokasi : '') + (k && k.status === 'Dikembalikan' ? ' · Ulasan pembetulan: ' + k.ulasan : '');
+  $('mmPerkara').value = k ? k.perkara : tajuk;
+  $('mmTujuan').value = k ? k.isi.split(/\n\s*\n/)[0] : 'Adalah dimohon Tuan/Puan untuk menghadiri ' + (tajuk === m.aktiviti ? tajuk : jn.toLowerCase() + ' ' + m.aktiviti) + ' seperti ketetapan berikut:';
+  $('mmRuj').value = k ? k.noRujukan : MM_RUJ; $('mmTarikh').value = k ? k.tarikh : todayStr();
+  let pn = k ? k.penyemak : '';
+  if (!k) {
+    const L = SURAT.penyemak, kc = L.find(p => p.cawangan === myCaw() && !/jurutera/i.test(p.peranan) && p.nama !== my && !MM.peg.has(p.nama)), kj = L.find(p => p.pemangkuKJ) || L.find(p => /jurutera/i.test(p.peranan));
+    pn = (kc || kj || {}).nama || '';
+  }
+  $('mmPenyemak').innerHTML = penyemakOpts(pn);
+  const pp = SURAT.penyemak.find(p => p.nama === pn);
+  $('mmSk').value = k ? k.sk : (pp && /jurutera/i.test(pp.peranan) ? '' : 'Ketua Jurutera Negeri');
+  $('btnMemo').textContent = k ? 'Kemas Kini & Hantar Semula' : 'Hantar untuk Pengesahan';
+  $('mmCari').value = ''; renderMmPeg(); mmTab('form'); lukisMemoProg(); showModal('memoModal');
+}
+function renderMmPeg() {
+  const m = DATA.mesyuarat.find(x => x.id === MM.prog), jemput = new Set(m ? invitedList(m) : []), q = $('mmCari').value.toLowerCase().trim();
+  // Pegawai dalam program dahulu, diikuti pegawai lain yang boleh ditambah.
+  const L = DATA.pegawai.filter(p => !q || p.nama.toLowerCase().indexOf(q) > -1), urut = L.filter(p => jemput.has(p.nama)).concat(L.filter(p => !jemput.has(p.nama)));
+  $('mmPeg').innerHTML = urut.map(p => '<label class="ck"><input type="checkbox" value="' + esc(p.nama) + '"' + (MM.peg.has(p.nama) ? ' checked' : '') + ' onchange="mmTogol(this)"><span style="flex:1">' + esc(p.nama) + '</span>' + cawBadge(p.cawangan) + '</label>').join('') || '<div class="empty" style="padding:14px">Tiada pegawai sepadan.</div>';
+  $('mmCount').textContent = '(' + MM.peg.size + ' dipilih)';
+}
+function mmTogol(el) { if (el.checked) MM.peg.add(el.value); else MM.peg.delete(el.value); $('mmCount').textContent = '(' + MM.peg.size + ' dipilih)'; }
+function mmTab(t) { $('mmSplit').className = 'sk-split m-' + t; $('mmMtF').classList.toggle('on', t === 'form'); $('mmMtP').classList.toggle('on', t === 'prev'); }
+function mmData() {
+  const m = DATA.mesyuarat.find(x => x.id === MM.prog);
+  return { id: MM.id, programId: MM.prog, pegawai: DATA.pegawai.map(p => p.nama).filter(n => MM.peg.has(n)), penyemak: $('mmPenyemak').value, perkara: $('mmPerkara').value.trim().replace(/\s*\n\s*/g, ' '), noRujukan: $('mmRuj').value.trim(), tarikh: $('mmTarikh').value, sk: $('mmSk').value.trim(),
+    isi: $('mmTujuan').value.trim().replace(/\n\s*\n/g, '\n') + '\n\n' + mmBlok(m) + '\n\n' + MM_TUTUP };
+}
+function lukisMemoProg() { const d = mmData(); $('mmPaper').innerHTML = lukisMemo(Object.assign({}, d, { jenis: 'Memo', salam: 'Tuan/Puan,', penerima: d.pegawai.join('\n') }), {}); }
+function submitMemoProg() {
+  const d = mmData();
+  if (!d.pegawai.length) return alert('Tandakan sekurang-kurangnya seorang pegawai yang hadir.');
+  if (!$('mmTujuan').value.trim() || !d.perkara) return alert('Isi perkara dan kandungan memo.');
+  if (!d.penyemak) return alert('Pilih KC atau KJ untuk mengesahkan memo.');
+  gs('hantarMemoProgram', [tok(), d], r => { closeModal('memoModal'); showToast(r.message); loadSurat(true); }, $('btnMemo'));
+}
+function pdfMemo(b) {
+  gs('muatPdfMemo', [tok(), b.dataset.id], r => {
+    const by = Uint8Array.from(atob(r.data), c => c.charCodeAt(0)), a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([by], { type: 'application/pdf' })); a.download = r.nama; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); renderMeetings();
+  }, b);
 }
 function openRsvpList(id) {
   bacaNotifRef(id);
@@ -2944,7 +3043,7 @@ function loadSurat(senyap) {
   if (!senyap) $('suratBody').innerHTML = '<div class="empty">Memuatkan...</div>';
   google.script.run.withSuccessHandler(r => {
     if (!r || !r.success) { $('suratBody').innerHTML = '<div class="empty">' + esc((r && r.message) || 'Gagal memuatkan surat.') + '</div>'; return; }
-    r.untuk = TTD_UNTUK && SURAT ? SURAT.untuk : null; SURAT = r; $('btnDaftarMasuk').classList.toggle('hidden', !r.bolehDaftar); renderSurat(); if (NOTIF_PERGI) pergiSurat();
+    r.untuk = TTD_UNTUK && SURAT ? SURAT.untuk : null; SURAT = r; $('btnDaftarMasuk').classList.toggle('hidden', !r.bolehDaftar); renderSurat(); if (DATA) renderMeetings(); if (NOTIF_PERGI) pergiSurat();
   }).withFailureHandler(e => { $('suratBody').innerHTML = '<div class="empty">Ralat: ' + esc(e.message || e) + '</div>'; }).getSurat(tok());
 }
 function suratSeg(s) { SURAT_SEG = s; document.querySelectorAll('#suratSeg button').forEach(b => b.classList.toggle('active', b.dataset.s === s)); renderSurat(); }
@@ -3025,10 +3124,11 @@ function renderSurat() {
     $('suratBody').innerHTML = !SURAT.keluar.length ? '<div class="empty">Tiada surat keluar lagi. Tekan <b>+ Surat Keluar</b> untuk menyediakan surat dalam format rasmi.</div>' : !KL.length ? '<div class="empty">Tiada surat keluar yang sepadan dengan penapis.</div>' : '<div class="list">' + KL.map(k => {
       const acts = [];
       if (k.docUrl) acts.push('<a class="btn btn-sm" target="_blank" href="' + esc(k.docUrl) + '">' + (k.status === 'Diluluskan' ? 'Doc' : 'Draf') + '</a>');
-      if (k.pdfUrl) acts.push('<a class="btn btn-sm btn-primary" target="_blank" href="' + esc(k.pdfUrl) + '">PDF</a>');
+      if (k.pdfUrl && k.programId) acts.push('<button type="button" class="btn btn-sm btn-primary" data-id="' + esc(k.id) + '" onclick="pdfMemo(this)">PDF</button>');
+      else if (k.pdfUrl) acts.push('<a class="btn btn-sm btn-primary" target="_blank" href="' + esc(k.pdfUrl) + '">PDF</a>');
       if (k.lampiranUrl) acts.push('<a class="btn btn-sm" target="_blank" href="' + esc(k.lampiranUrl) + '">Lampiran</a>');
       if (k.penyemak === me && k.status === 'Menunggu Semakan') acts.push('<button type="button" class="btn btn-sm btn-primary" onclick="openSemak(\'' + esc(k.id) + '\')">Semak</button>');
-      if ((k.penyedia === me || isAdmin()) && k.status !== 'Diluluskan') acts.push('<button type="button" class="btn btn-sm btn-ico" title="Ubah" onclick="openKeluar(\'' + esc(k.id) + '\')">' + ic('edit') + '</button>');
+      if ((k.penyedia === me || isAdmin()) && k.status !== 'Diluluskan') acts.push('<button type="button" class="btn btn-sm btn-ico" title="Ubah" onclick="' + (k.programId ? 'openMemoProg(null,' : 'openKeluar(') + '\'' + esc(k.id) + '\')">' + ic('edit') + '</button>');
       return '<div class="item" data-ref="' + esc(k.id) + '"><div class="item-l"><div class="item-t">' + (k.jenis === 'Memo' ? '<span class="badge" style="background:#ede9fe;color:#6d28d9">MEMO</span> ' : '') + esc(k.perkara) + ' ' + stBadge(k.status) + '</div>' +
         '<div class="item-s"><span>Kepada: ' + esc(String(k.penerima).split('\n')[0]) + '</span><span>Penyedia: ' + esc(shortName(k.penyedia)) + '</span>' + (k.penyemak ? '<span>Penyemak: ' + esc(shortName(k.penyemak)) + '</span>' : '') + (k.noRujukan ? '<span>' + esc(k.noRujukan) + '</span>' : '') + '</div>' +
         (k.ulasan ? '<div class="item-s" style="color:' + (k.status === 'Dikembalikan' ? 'var(--danger)' : 'var(--txt-2)') + '">Ulasan: ' + esc(k.ulasan) + '</div>' : '') + '</div>' +
@@ -3138,24 +3238,26 @@ function kepalaKolum(teks) { const a = String(teks || '').split('\n'), i = a.fin
 function lukisMemo(k, o) {
   const T = SURAT && SURAT.tetapan || {}, kos = t => '<span class="kosong">' + t + '</span>';
   const kpd = String(k.penerima || '').split('\n').map(x => x.trim()).filter(Boolean);
-  const kepada = kpd.length > 1 ? kpd.map((x, i) => esc(/^\d+\)/.test(x) ? x : (i + 1) + ') ' + x)).join('<br>') : (kpd[0] ? esc(kpd[0]) : kos('Nama penerima'));
+  const kp = !!k.programId, pg = ((SURAT && SURAT.penyemak) || []).find(x => x.nama === k.penyemak);
+  const drp = kp && pg ? (/ketua jurutera/i.test(pg.peranan) ? (pg.pemangkuKJ ? 'Pemangku ' : '') + 'Ketua Jurutera Negeri' : pg.jawatan || 'Ketua Cawangan') : k.penyemak;
+  const kepada = kp && kpd.length ? kpd.map(esc).join('<br>') : kpd.length > 1 ? kpd.map((x, i) => esc(/^\d+\)/.test(x) ? x : (i + 1) + ') ' + x)).join('<br>') : (kpd[0] ? esc(kpd[0]) : kos('Nama penerima'));
   const sk = String(k.sk || '').split('\n').map(x => x.trim()).filter(Boolean).map(esc).join('<br>');
   const pk = String(k.perkara || '').split(/\s\|\s/).map(x => x.trim()).filter(Boolean).map(esc).join('<br>');
-  let h = '<div class="mh">' + (T.lakaranLogo ? '<img src="' + esc(T.lakaranLogo) + '" alt="">' : '') + '<small>KEMENTERIAN KESIHATAN MALAYSIA<br>JABATAN KESIHATAN NEGERI PULAU PINANG</small><b>JABATAN KESIHATAN NEGERI PULAU PINANG<br>BAHAGIAN PERKHIDMATAN KEJURUTERAAN</b><h4>M E M O</h4></div>';
+  let h = '<div class="mh">' + (T.lakaranLogo ? '<img src="' + esc(T.lakaranLogo) + '" alt="">' : '') + '<small>KEMENTERIAN KESIHATAN MALAYSIA<br>JABATAN KESIHATAN NEGERI PULAU PINANG</small><b>' + (kp ? 'BAHAGIAN PERKHIDMATAN KEJURUTERAAN<br>JABATAN KESIHATAN NEGERI PULAU PINANG' : 'JABATAN KESIHATAN NEGERI PULAU PINANG<br>BAHAGIAN PERKHIDMATAN KEJURUTERAAN') + '</b><h4>M E M O</h4></div>';
   h += '<table class="mtb"><tr><td>Kepada</td><td>:</td><td>' + kepada + '</td><td>Tarikh</td><td>:</td><td>' + esc(tarikhPenuhMy(k.tarikh)) + '</td></tr>' +
-    '<tr><td>Daripada</td><td>:</td><td>' + (k.penyemak ? esc(k.penyemak) : kos('Penandatangan')) + '</td><td>Salinan Kepada</td><td>:</td><td>' + sk + '</td></tr>' +
+    '<tr><td>Daripada</td><td>:</td><td>' + (drp ? esc(drp) : kos('Penandatangan')) + '</td><td>Salinan Kepada</td><td>:</td><td>' + sk + '</td></tr>' +
     '<tr><td>Ruj. Kami</td><td>:</td><td colspan="4">' + esc(k.noRujukan || '') + '</td></tr>' +
     '<tr><td><b>Perkara</b></td><td><b>:</b></td><td colspan="4" class="mp">' + (pk || kos('PERKARA MEMO')) + '</td></tr></table>';
   h += '<div style="margin:14px 0">' + esc(k.salam || 'Tuan/Puan,') + '</div>';
   const pr = perengganSurat(k.isi, true);
-  h += pr.p.map(x => x.blok ? '<div class="bk">' + esc(x.t) + '</div>' : x.n ? '<div class="np"><span>' + x.n + '.</span>' + esc(x.t) + '</div>' : '<div class="p1">' + esc(x.t) + '</div>').join('');
+  h += pr.p.map(x => x.blok ? '<div class="bk">' + (kp ? esc(x.t).replace(/(^|\n)([^\t\n:]+)(?=\t:)/g, '$1<b>$2</b>') : esc(x.t)) + '</div>' : x.n ? '<div class="np"><span>' + x.n + '.</span>' + esc(x.t) + '</div>' : '<div class="p1">' + esc(x.t) + '</div>').join('');
   if (pr.kosong) h += '<div class="p1">' + kos('Isi memo dipaparkan di sini. Pisahkan perenggan dengan satu baris kosong.') + '</div>';
-  h += '<div style="margin-bottom:14px">Sekian.</div><div style="font-weight:700;margin-bottom:14px">“BERKHIDMAT UNTUK NEGARA”</div><div>Saya yang menjalankan amanah,</div>';
-  h += '<div class="sig">' + (o.ttd ? '<img class="t" src="' + esc(o.ttd) + '" alt="">' + (o.cop ? '<img class="c" src="' + esc(o.cop) + '" alt="">' : '') : '<span class="ph">' + (o.lulus ? 'Tandatangan' : 'Tandatangan & cop dimasukkan selepas diluluskan') + '</span>') + '</div>';
-  const p = ((SURAT && SURAT.penyemak) || []).find(x => x.nama === k.penyemak);
+  h += '<div style="margin-bottom:14px">' + (kp ? 'Sekian, terima kasih.' : 'Sekian.') + '</div><div style="font-weight:700;margin-bottom:14px">' + (kp ? '“MALAYSIA MADANI”<br>' : '') + '“BERKHIDMAT UNTUK NEGARA”</div><div>Saya yang menjalankan amanah,</div>';
+  h += '<div class="sig">' + (o.ttd ? '<img class="t" src="' + esc(o.ttd) + '" alt="">' + (o.cop ? '<img class="c" src="' + esc(o.cop) + '" alt="">' : '') : '<span class="ph">' + (o.lulus ? 'Tandatangan' : '' + (kp ? 'Tandatangan dimasukkan selepas disahkan' : 'Tandatangan & cop dimasukkan selepas diluluskan')) + '</span>') + '</div>';
+  const p = pg;
   h += '<div style="font-weight:700">(' + esc(String(k.penyemak || 'NAMA PENANDATANGAN').toUpperCase()) + ')</div>';
-  if (p && p.tel) h += '<div style="font-size:10.5px">☎ ' + esc(p.tel) + '</div>';
-  if (p && p.email) h += '<div style="font-size:10.5px">✉ ' + esc(p.email) + '</div>';
+  if (p && p.tel) h += '<div style="font-size:' + (kp ? 'inherit' : '10.5px') + '">☎ ' + (kp ? ': ' : '') + esc(p.tel) + '</div>';
+  if (p && p.email) h += '<div style="font-size:' + (kp ? 'inherit' : '10.5px') + '">✉ ' + (kp ? ': ' : '') + esc(p.email) + '</div>';
   return h;
 }
 function lukisSurat(k, o) {
@@ -3210,7 +3312,7 @@ function skMtab(m) { $('skSplit').className = 'sk-split m-' + m; $('skMtF').clas
 function lukisDrafSemak() {
   const k = SURAT.keluar.find(x => x.id === $('smkId').value); if (!k) return;
   const s = SURAT.saya || {};
-  $('smkPaper').innerHTML = lukisSurat(k, { lulus: true, ttd: s.lakaranTtd, cop: $('smkCop').checked ? s.lakaranCop : '' });
+  $('smkPaper').innerHTML = lukisSurat(k, { lulus: true, ttd: s.lakaranTtd, cop: $('smkCop').checked && !k.programId ? s.lakaranCop : '' });
   $('smkPrevH').textContent = s.lakaranTtd ? 'Pratonton jika diluluskan' : 'Draf surat';
 }
 function openKeluar(id) {
@@ -3244,7 +3346,7 @@ function openSemak(id) {
   if (SURAT) { const x = SURAT.keluar.find(k => k.id === id); if (x) tandaSuratDilihat(id, x.status); }
   const k = SURAT.keluar.find(x => x.id === id); if (!k) return;
   $('smkId').value = id; $('smkUlasan').value = '';
-  $('smkCop').checked = true; $('smkCop').parentElement.classList.toggle('hidden', !SURAT.saya.lakaranCop);
+  $('smkCop').checked = true; $('smkCop').parentElement.classList.toggle('hidden', !SURAT.saya.lakaranCop || !!k.programId);
   $('smkInfo').innerHTML = '<div class="sr-meta"><b>Perkara</b><span>' + esc(k.perkara) + '</span><b>Kepada</b><span>' + esc(k.penerima).replace(/\n/g, '<br>') + '</span><b>Penyedia</b><span>' + esc(k.penyedia) + '</span>' +
     '<b>Draf</b><span><a target="_blank" href="' + esc(k.docUrl) + '">Buka draf surat (Google Docs)</a>' + (k.lampiranUrl ? ' · <a target="_blank" href="' + esc(k.lampiranUrl) + '">Lampiran</a>' : '') + '</span></div>' +
     (SURAT.saya.lakaranTtd ? '' : '<p style="color:var(--danger);font-size:12.5px;font-weight:700;margin-bottom:10px">Anda belum memuat naik tandatangan. Buka tab Tandatangan & Cop dahulu sebelum meluluskan.</p>');
@@ -3254,7 +3356,7 @@ function openSemak(id) {
 function hantarSemak(kep) {
   const u = $('smkUlasan').value.trim();
   if (kep === 'Kembalikan' && !u) return alert('Nyatakan ulasan pembetulan.');
-  if (kep === 'Lulus' && !confirm('Luluskan dan tandatangani surat ini? Tandatangan' + ($('smkCop').checked ? ' dan cop' : '') + ' anda akan dimasukkan ke dalam surat.')) return;
+  if (kep === 'Lulus' && !confirm('Luluskan dan tandatangani surat ini? Tandatangan' + ($('smkCop').checked && !$('smkCop').parentElement.classList.contains('hidden') ? ' dan cop' : '') + ' anda akan dimasukkan ke dalam surat.')) return;
   gs('semakSurat', [tok(), $('smkId').value, kep, u, $('smkCop').checked], r => {
     closeModal('semakModal'); showToast(kep === 'Lulus' ? 'Surat diluluskan dan ditandatangani' : 'Surat dikembalikan kepada penyedia'); loadSurat(true);
     if (r.pdfUrl) window.open(r.pdfUrl, '_blank');
