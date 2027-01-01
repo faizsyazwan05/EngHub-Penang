@@ -1581,11 +1581,12 @@ function _appUrl_() {
   return url.replace('https://script.google.com/macros/s/', 'https://script.google.com/a/macros/moh.gov.my/s/');
 }
 function _hantarEmel_(namaList, subjek, badan, dari, tambahan) {
-  const url = _appUrl_();
+  const url = _appUrl_(); let n = 0;
   namaList.forEach(n => {
     const em = _emelNama_(n); if (!em || em.indexOf('@') < 0) return;
-    try { _mel_(Object.assign({ to: em, subject: APP_NAME + ': ' + subjek, body: 'Salam ' + n + ',\n\n' + badan + (url ? '\n\nBuka EngHub: ' + url : '') }, tambahan || {}), dari); } catch (e) {}
+    try { _mel_(Object.assign({ to: em, subject: APP_NAME + ': ' + subjek, body: 'Salam ' + n + ',\n\n' + badan + (url ? '\n\nBuka EngHub: ' + url : '') }, tambahan || {}), dari); n++; } catch (e) { console.error('E-mel gagal: ' + e.message); }
   });
+  return n; // bilangan e-mel yang berjaya dihantar
 }
 
 function _mapMasuk_(r) {
@@ -1633,17 +1634,24 @@ function saveSuratMasuk(token, d, fail) {
     else if (lama.status === 'Baharu' && (caw.length || peg.length)) rec.status = 'Diagihkan';
     if (row > 0) _writeFields_(sh, row, rec);
     else { rec.id = id; rec.didaftaroleh = _validNama_(s.f.nama); rec.dicipta = now; _appendObj_(sh, rec); }
-    // Notifikasi kepada ketua cawangan & pegawai yang baru diagihkan.
-    const lamaCaw = lama ? lama.cawangan : [], lamaPeg = lama ? lama.pegawai : [];
-    const baru = [].concat(...caw.filter(c => lamaCaw.indexOf(c) < 0).map(_ketuaCawangan_), peg.filter(p => lamaPeg.indexOf(p) < 0));
-    const penerima = Array.from(new Set(baru));
-    if (penerima.length) {
-      const tajuk = 'Surat masuk untuk tindakan';
-      const mesej = d.perkara + (d.arahanKJ ? ' | Arahan ' + (d.arahanOleh || 'KJ') + ': ' + d.arahanKJ : '') + (d.tarikhAkhir ? ' | Tarikh akhir: ' + _fmtDate_(d.tarikhAkhir) : '');
-      _notify_(penerima, 'surat', tajuk, mesej, 'tab6', id, _validNama_(s.f.nama));
-      if (d.emel) _hantarEmel_(penerima, tajuk + ': ' + d.perkara, 'Surat masuk berikut telah diagihkan kepada anda/cawangan anda untuk tindakan.\n\nPerkara: ' + d.perkara + '\nDaripada: ' + d.daripada + (d.noRujukan ? '\nNo. Rujukan: ' + d.noRujukan : '') + (d.arahanKJ ? '\nArahan daripada ' + (d.arahanOleh || 'Ketua Jurutera') + ': ' + d.arahanKJ : '') + (d.tarikhAkhir ? '\nTarikh akhir: ' + _fmtDate_(d.tarikhAkhir) : ''), _validNama_(s.f.nama));
+    // Penerima baharu (ketua cawangan & pegawai yang baru diagihkan) dapat makluman surat; penerima sedia ada hanya dapat RALAT bila arahan atau tarikh akhir berubah.
+    const me = _validNama_(s.f.nama), penerimaDari = (c, p) => Array.from(new Set([].concat(...c.map(_ketuaCawangan_), p)));
+    const dulu = lama ? penerimaDari(lama.cawangan, lama.pegawai) : [], semua = penerimaDari(caw, peg);
+    const baharu = semua.filter(n => dulu.indexOf(n) < 0), sedia = semua.filter(n => dulu.indexOf(n) > -1);
+    const akhir = _nd_(d.tarikhAkhir), arahan = String(d.arahanKJ || '').trim(), tkh = t => t ? _fmtDate_(t) : '-';
+    const ubah = !lama ? [] : [['tarikh akhir', tkh(lama.tarikhAkhir), tkh(akhir)], ['arahan', lama.arahanKJ.trim() || '-', arahan || '-']].filter(x => x[1] !== x[2]);
+    const tajuk = 'Surat masuk untuk tindakan', ralat = ubah.length ? 'RALAT: Perubahan ' + ubah.map(x => x[0]).join('/') : '';
+    const mesej = d.perkara + (arahan ? ' | Arahan ' + (d.arahanOleh || 'KJ') + ': ' + arahan : '') + (akhir ? ' | Tarikh akhir: ' + _fmtDate_(akhir) : '');
+    const butir = 'Perkara: ' + d.perkara + '\nDaripada: ' + d.daripada + (d.noRujukan ? '\nNo. Rujukan: ' + d.noRujukan : '') + (arahan ? '\nArahan daripada ' + (d.arahanOleh || 'Ketua Jurutera') + ': ' + arahan : '') + (akhir ? '\nTarikh akhir: ' + _fmtDate_(akhir) : '');
+    const jemput = l => _hantarEmel_(l, tajuk + ': ' + d.perkara, 'Surat masuk berikut telah diagihkan kepada anda/cawangan anda untuk tindakan.\n\n' + butir, me);
+    let sasar = 0, n = 0;
+    if (baharu.length) { _notify_(baharu, 'surat', tajuk, mesej, 'tab6', id, me); if (d.emel) { sasar += baharu.length; n += jemput(baharu); } }
+    if (sedia.length && ralat) _notify_(sedia, 'surat', ralat, mesej, 'tab6', id, me);
+    if (sedia.length && d.emel && d.emelKepada === 'semua') {
+      sasar += sedia.length;
+      n += !ralat ? jemput(sedia) : _hantarEmel_(sedia, ralat, ralat + '\n\n' + ubah.map(x => '- ' + x[0].charAt(0).toUpperCase() + x[0].slice(1) + ': ' + x[1] + ' ditukar kepada ' + x[2]).join('\n') + '\n\nMaklumat terkini surat:\n\n' + butir, me, { subject: ralat + ' - ' + d.perkara });
     }
-    return { success: true, id: id };
+    return { success: true, id: id, message: 'Surat masuk disimpan' + (!sasar ? '.' : n ? ' & e-mel dihantar kepada ' + n + ' pegawai.' : ', tetapi e-mel tidak dapat dihantar.') };
   });
 }
 function kemaskiniSuratMasuk(token, id, status, maklumBalas) {
