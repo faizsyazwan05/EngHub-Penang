@@ -645,11 +645,14 @@ function _emelProgram_(m, namaList, oleh, ubah, adaSurat) {
     const emails = Array.from(new Set(pList.filter(p => namaList.indexOf(p.nama) > -1).map(p => p.email).filter(e => e && e.indexOf('@') > -1)));
     if (!emails.length) return 0;
     const jn = m.jenis || 'Program', kemas = !!(ubah && ubah.length);
+    // Tarikh, masa atau tempat berubah: e-mel bertajuk "RALAT: Perubahan tarikh/masa/tempat" (hanya yang berubah disebut).
+    const utama = kemas ? ubah.filter(u => ['Tarikh', 'Masa', 'Tempat'].indexOf(u.label) > -1).map(u => u.label.toLowerCase()) : [];
+    const ralat = utama.length ? 'RALAT: Perubahan ' + utama.join('/') : '';
     _mel_({
       bcc: emails.join(','),
-      subject: (kemas ? 'Kemas kini ' : 'Jemputan ') + jn + ' ' + APP_NAME + ': ' + m.aktiviti,
-      body: 'Salam Sejahtera,\n\n' + (kemas ? 'Maklumat program berikut telah dikemas kini:\n\n' + ubah.map(u => '- ' + u.label + ': ' + (u.lama || '-') + ' ditukar kepada ' + (u.baru || '-')).join('\n') + '\n\nMaklumat terkini program:' : 'Anda dijemput ke program berikut:') +
-        '\n\nJenis: ' + jn + '\nAktiviti: ' + m.aktiviti + '\nTarikh: ' + _julatTarikh_(m) + '\nMasa: ' + (m.masa || '-') + '\nLokasi: ' + (m.lokasi || '-') + '\nOleh: ' + oleh +
+      subject: ralat ? ralat + ' - ' + m.aktiviti : (kemas ? 'Kemas kini ' : 'Jemputan ') + jn + ' ' + APP_NAME + ': ' + m.aktiviti,
+      body: 'Salam Sejahtera,\n\n' + (ralat ? ralat + '\n\n' : '') + (kemas ? 'Maklumat program berikut telah dikemas kini:\n\n' + ubah.map(u => '- ' + u.label + ': ' + (u.lama || '-') + ' ditukar kepada ' + (u.baru || '-')).join('\n') + '\n\nMaklumat terkini program:' : 'Anda dijemput ke program berikut:') +
+        '\n\nJenis: ' + jn + '\nAktiviti: ' + m.aktiviti + '\nTarikh: ' + _julatTarikh_(m) + '\nMasa: ' + (m.masa || '-') + '\nTempat: ' + (m.lokasi || '-') + '\nOleh: ' + oleh +
         '\n\nSila log masuk ke ' + APP_NAME + ' untuk ' + (kemas ? 'menyemak semula RSVP anda' : 'membuat RSVP') + (adaSurat ? ' dan memuat turun surat berkaitan' : '') + '.\n\nTerima kasih.'
     }, oleh);
     return emails.length;
@@ -657,7 +660,7 @@ function _emelProgram_(m, namaList, oleh, ubah, adaSurat) {
 }
 function _julatTarikh_(m) { return _fmtDate_(m.tarikh) + (m.tarikhTamat && m.tarikhTamat !== m.tarikh ? ' hingga ' + _fmtDate_(m.tarikhTamat) : ''); }
 function _bezaProgram_(a, b) {
-  return [['Jenis', a.jenis, b.jenis], ['Aktiviti', a.aktiviti, b.aktiviti], ['Tarikh', _julatTarikh_(a), _julatTarikh_(b)], ['Masa', a.masa, b.masa], ['Lokasi', a.lokasi, b.lokasi]]
+  return [['Jenis', a.jenis, b.jenis], ['Aktiviti', a.aktiviti, b.aktiviti], ['Tarikh', _julatTarikh_(a), _julatTarikh_(b)], ['Masa', a.masa, b.masa], ['Tempat', a.lokasi, b.lokasi]]
     .filter(x => String(x[1] || '').trim() !== String(x[2] || '').trim()).map(x => ({ label: x[0], lama: x[1], baru: x[2] }));
 }
 function addNewMeeting(d) {
