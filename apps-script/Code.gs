@@ -1565,14 +1565,14 @@ function _penyemakList_() {
 }
 function _ketuaCawangan_(caw) { return _pegawaiSemua_().filter(p => /ketua (cawangan|unit)/i.test(String(p.peranan || '')) && _normCaw_(p.cawangan) === caw).map(p => _validNama_(p.nama)); }
 function _emelNama_(nama) { const p = _pegawaiSemua_().find(x => _validNama_(x.nama) === nama); return p ? String(p.email || '').trim() : ''; }
-// Hantar e-mel bagi pihak pegawai yang membuat tindakan: nama penghantar = nama pegawai,
-// alamat no-reply domain (jika dibenarkan Workspace), balasan terus ke e-mel pegawai tersebut.
+// Semua e-mel EngHub dihantar sebagai no-reply: alamat noreply domain MOH, nama penghantar "EngHub Penang (No-Reply)", tanpa replyTo.
+// Nama pegawai yang membuat tindakan dinyatakan di hujung e-mel. Jika no-reply gagal, ralat dilontar; alamat pemilik skrip tidak digunakan.
 function _mel_(o, dari) {
-  const nm = _validNama_(dari || ''), em = nm ? _emelNama_(nm) : '';
-  o.name = nm ? nm + ' · ' + APP_NAME : APP_NAME;
-  if (em && em.indexOf('@') > -1) o.replyTo = em;
-  try { MailApp.sendEmail(Object.assign({}, o, { noReply: true })); }
-  catch (e) { MailApp.sendEmail(o); }
+  const nm = _validNama_(dari || ''), nota = 'E-mel ini dijana secara automatik oleh ' + APP_NAME + '. Sila jangan balas e-mel ini.' + (nm ? ' Untuk pertanyaan, hubungi ' + nm + '.' : '');
+  const e = Object.assign({}, o, { name: APP_NAME + ' (No-Reply)', noReply: true, body: String(o.body || '') + '\n\n--\n' + nota });
+  if (o.htmlBody) e.htmlBody = o.htmlBody + '<p style="font-family:Arial,sans-serif;color:#6b7280;font-size:12px;border-top:1px solid #e5e7eb;padding-top:10px;max-width:560px">' + _escH_(nota) + '</p>';
+  delete e.replyTo;
+  MailApp.sendEmail(e);
 }
 // Pautan web app dalam domain MOH (/a/macros/moh.gov.my/...) supaya Google terus guna akaun MOH,
 // walaupun peranti log masuk beberapa akaun Google (elak ralat "unable to open the file").
@@ -1584,7 +1584,7 @@ function _hantarEmel_(namaList, subjek, badan, dari, tambahan) {
   const url = _appUrl_();
   namaList.forEach(n => {
     const em = _emelNama_(n); if (!em || em.indexOf('@') < 0) return;
-    try { _mel_(Object.assign({ to: em, subject: APP_NAME + ': ' + subjek, body: 'Salam ' + n + ',\n\n' + badan + (url ? '\n\nBuka EngHub: ' + url : '') + '\n\n(E-mel automatik EngHub Penang)' }, tambahan || {}), dari); } catch (e) {}
+    try { _mel_(Object.assign({ to: em, subject: APP_NAME + ': ' + subjek, body: 'Salam ' + n + ',\n\n' + badan + (url ? '\n\nBuka EngHub: ' + url : '') }, tambahan || {}), dari); } catch (e) {}
   });
 }
 
@@ -1998,7 +1998,7 @@ function _emelSahMemo_(k, id, pen, m, pemohon) {
   try {
     if (!pen.email || pen.email.indexOf('@') < 0) return false;
     _mel_({ to: pen.email, subject: APP_NAME + ': Pengesahan memo keluar pejabat - ' + k.perkara.replace(/\s+/g, ' ').slice(0, 120),
-      body: 'Salam ' + pen.nama + ',\n\n' + pemohon + ' memohon pengesahan memo keluar pejabat.\n\n' + info.map(x => x[0] + ': ' + x[1]).join('\n') + '\n\nSemak dan sahkan memo: ' + url + '\n\n(E-mel automatik EngHub Penang)',
+      body: 'Salam ' + pen.nama + ',\n\n' + pemohon + ' memohon pengesahan memo keluar pejabat.\n\n' + info.map(x => x[0] + ': ' + x[1]).join('\n') + '\n\nSemak dan sahkan memo: ' + url,
       htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1f2937;max-width:560px"><p>Salam ' + _escH_(pen.nama) + ',</p><p><b>' + _escH_(pemohon) + '</b> memohon pengesahan memo keluar pejabat.</p><table cellpadding="6" style="border-collapse:collapse;font-size:14px">' +
         info.map(x => '<tr><td style="color:#6b7280;vertical-align:top;white-space:nowrap">' + x[0] + '</td><td>' + _escH_(x[1]) + '</td></tr>').join('') +
         '</table><p style="margin:22px 0"><a href="' + _escH_(url) + '" style="background:#0f766e;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:8px;display:inline-block">Semak &amp; Sahkan Memo</a></p><p style="color:#6b7280;font-size:12px">Buka dengan akaun Google MOH anda (' + _escH_(pen.email) + '). Tandatangan digital anda dimasukkan ke dalam memo hanya selepas anda menandakan pengesahan.</p></div>' }, pemohon);
