@@ -637,20 +637,28 @@ function updateTaskStatus(id, status, user, role) {
 /* ------------------------------------------------------------------ */
 /* PROGRAM (Mesyuarat, Kursus, Lawatan, Bengkel, Audit, Lain-lain)     */
 /* ------------------------------------------------------------------ */
-function sendMeetingEmails(jenis, aktiviti, tarikh, tarikhTamat, masa, lokasi, pegawaiTerlibat, pencipta, adaSurat) {
+// E-mel program kepada senarai pegawai. ubah: null = jemputan, atau senarai perubahan [{label, lama, baru}] untuk makluman kemas kini.
+// Pulangkan bilangan penerima (0 jika tiada alamat e-mel atau gagal).
+function _emelProgram_(m, namaList, oleh, ubah, adaSurat) {
   try {
     const pList = _table_(_sheet_(SHEETS.PEGAWAI)).rows.map(_mapPegawai_);
-    let emails = pegawaiTerlibat === 'Semua Pegawai' ? pList.map(p => p.email) : pList.filter(p => String(pegawaiTerlibat || '').split(',').map(s => s.trim()).indexOf(p.nama) > -1).map(p => p.email);
-    emails = Array.from(new Set(emails.filter(e => e && e.indexOf('@') > -1)));
-    if (!emails.length) return;
-    const jn = jenis || 'Program';
-    const tTxt = (tarikhTamat && tarikhTamat !== tarikh) ? _fmtDate_(tarikh) + ' hingga ' + _fmtDate_(tarikhTamat) : _fmtDate_(tarikh);
+    const emails = Array.from(new Set(pList.filter(p => namaList.indexOf(p.nama) > -1).map(p => p.email).filter(e => e && e.indexOf('@') > -1)));
+    if (!emails.length) return 0;
+    const jn = m.jenis || 'Program', kemas = !!(ubah && ubah.length);
     _mel_({
       bcc: emails.join(','),
-      subject: 'Jemputan ' + jn + ' ' + APP_NAME + ': ' + aktiviti,
-      body: 'Salam Sejahtera,\n\nAnda dijemput ke program berikut:\n\nJenis: ' + jn + '\nAktiviti: ' + aktiviti + '\nTarikh: ' + tTxt + '\nMasa: ' + (masa || '-') + '\nLokasi: ' + (lokasi || '-') + '\nOleh: ' + pencipta + '\n\nSila log masuk ke ' + APP_NAME + ' untuk membuat RSVP' + (adaSurat ? ' dan memuat turun surat berkaitan' : '') + '.\n\nTerima kasih.'
-    }, pencipta);
-  } catch (e) { console.error('Emel program gagal: ' + e.message); }
+      subject: (kemas ? 'Kemas kini ' : 'Jemputan ') + jn + ' ' + APP_NAME + ': ' + m.aktiviti,
+      body: 'Salam Sejahtera,\n\n' + (kemas ? 'Maklumat program berikut telah dikemas kini:\n\n' + ubah.map(u => '- ' + u.label + ': ' + (u.lama || '-') + ' ditukar kepada ' + (u.baru || '-')).join('\n') + '\n\nMaklumat terkini program:' : 'Anda dijemput ke program berikut:') +
+        '\n\nJenis: ' + jn + '\nAktiviti: ' + m.aktiviti + '\nTarikh: ' + _julatTarikh_(m) + '\nMasa: ' + (m.masa || '-') + '\nLokasi: ' + (m.lokasi || '-') + '\nOleh: ' + oleh +
+        '\n\nSila log masuk ke ' + APP_NAME + ' untuk ' + (kemas ? 'menyemak semula RSVP anda' : 'membuat RSVP') + (adaSurat ? ' dan memuat turun surat berkaitan' : '') + '.\n\nTerima kasih.'
+    }, oleh);
+    return emails.length;
+  } catch (e) { console.error('Emel program gagal: ' + e.message); return 0; }
+}
+function _julatTarikh_(m) { return _fmtDate_(m.tarikh) + (m.tarikhTamat && m.tarikhTamat !== m.tarikh ? ' hingga ' + _fmtDate_(m.tarikhTamat) : ''); }
+function _bezaProgram_(a, b) {
+  return [['Jenis', a.jenis, b.jenis], ['Aktiviti', a.aktiviti, b.aktiviti], ['Tarikh', _julatTarikh_(a), _julatTarikh_(b)], ['Masa', a.masa, b.masa], ['Lokasi', a.lokasi, b.lokasi]]
+    .filter(x => String(x[1] || '').trim() !== String(x[2] || '').trim()).map(x => ({ label: x[0], lama: x[1], baru: x[2] }));
 }
 function addNewMeeting(d) {
   return _withLock_(() => {
@@ -662,8 +670,9 @@ function addNewMeeting(d) {
     _appendObj_(sh, { id: _newId_('MTG'), jenis: jenis, aktiviti: d.aktiviti, tarikh: d.tarikh, tarikhtamat: d.tarikhTamat || d.tarikh, masa: d.masa || '', pegawaiterlibat: d.pegawaiTerlibat || '', lokasi: d.lokasi || '', cawangan: _normCaw_(d.cawangan || 'Semua Cawangan'), pencipta: d.pencipta || '', rsvp: '{}', minitcurai: '[]' });
     const row = sh.getLastRow();
     _notify_(_invitedNames_(d.pegawaiTerlibat), 'mtg_baru', jenis + ' baharu', d.aktiviti + ' · ' + _fmtDate_(d.tarikh) + (d.masa ? ' · ' + d.masa : ''), 'tab4', '', d.pencipta);
-    if (d.sendEmail !== false) sendMeetingEmails(jenis, d.aktiviti, d.tarikh, d.tarikhTamat || d.tarikh, d.masa, d.lokasi, d.pegawaiTerlibat, d.pencipta, !!d.adaSurat);
-    return { success: true, meeting: _mapMeeting_(_rowObj_(sh, row)), message: d.sendEmail !== false ? 'Program ditambah & e-mel dihantar.' : 'Program ditambah.' };
+    const m = _mapMeeting_(_rowObj_(sh, row)), jemput = _invitedNames_(m.pegawaiTerlibat);
+    const n = d.sendEmail !== false && jemput.length ? _emelProgram_(m, jemput, d.pencipta, null, !!d.adaSurat) : -1;
+    return { success: true, meeting: m, message: 'Program ditambah' + (n > 0 ? ' & e-mel dihantar kepada ' + n + ' pegawai.' : n === 0 ? ', tetapi e-mel tidak dapat dihantar.' : '.') };
   });
 }
 function editMeeting(d) {
@@ -677,8 +686,20 @@ function editMeeting(d) {
     _ensureHeaders_(sh, ['jenis']);
     const jenis = d.jenis || cur.jenis || 'Mesyuarat';
     _writeFields_(sh, row, { jenis: jenis, aktiviti: d.aktiviti, tarikh: d.tarikh, tarikhtamat: d.tarikhTamat || d.tarikh, masa: d.masa || '', pegawaiterlibat: d.pegawaiTerlibat || '', lokasi: d.lokasi || '', cawangan: _normCaw_(d.cawangan || 'Semua Cawangan') });
-    _notify_(_invitedNames_(d.pegawaiTerlibat), 'mtg_edit', jenis + ' dikemas kini', d.aktiviti + ' · ' + _fmtDate_(d.tarikh), 'tab4', d.id, d.editor);
-    return { success: true, meeting: _mapMeeting_(_rowObj_(sh, row)), message: 'Program dikemaskini.' };
+    const m = _mapMeeting_(_rowObj_(sh, row)), asal = _mapMeeting_(cur);
+    const dulu = _invitedNames_(asal.pegawaiTerlibat), kini = _invitedNames_(m.pegawaiTerlibat);
+    const baharu = kini.filter(n => dulu.indexOf(n) < 0), lama = kini.filter(n => dulu.indexOf(n) > -1);
+    _notify_(baharu, 'mtg_baru', jenis + ' baharu', d.aktiviti + ' · ' + _fmtDate_(d.tarikh) + (d.masa ? ' · ' + d.masa : ''), 'tab4', d.id, d.editor);
+    _notify_(lama, 'mtg_edit', jenis + ' dikemas kini', d.aktiviti + ' · ' + _fmtDate_(d.tarikh), 'tab4', d.id, d.editor);
+    // emelKepada: 'baru' = jemputan kepada pegawai yang baru ditambah; 'semua' = juga makluman perubahan kepada pegawai sedia ada.
+    let sasar = 0, n = 0;
+    if (d.sendEmail === true && d.emelKepada) {
+      const surat = !!d.adaSurat || m.surat.length > 0, sedia = d.emelKepada === 'semua' ? lama : [];
+      sasar = baharu.length + sedia.length;
+      if (baharu.length) n += _emelProgram_(m, baharu, d.editor, null, surat);
+      if (sedia.length) n += _emelProgram_(m, sedia, d.editor, _bezaProgram_(asal, m), surat);
+    }
+    return { success: true, meeting: m, message: 'Program dikemaskini' + (!sasar ? '.' : n ? ' & e-mel dihantar kepada ' + n + ' pegawai.' : ', tetapi e-mel tidak dapat dihantar.') };
   });
 }
 function deleteMeeting(id, user, role) {
