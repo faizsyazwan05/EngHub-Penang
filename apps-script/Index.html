@@ -2625,22 +2625,23 @@ function openRsvpList(id) {
   }).join('') : '<div class="empty">Tiada pegawai dipilih.</div>';
   showModal('rsvpModal');
 }
-/* E-mel semasa edit: pegawai baharu dapat jemputan, pegawai sedia ada dapat makluman perubahan.
-   Ditanda sendiri bila ada pegawai baharu atau maklumat berubah (kecuali program yang sudah tamat), sehingga pengguna memilih sendiri. */
+/* E-mel semasa edit: pegawai baharu dapat jemputan, pegawai sedia ada hanya dapat e-mel RALAT bila tarikh, masa atau tempat berubah.
+   Ditanda sendiri bila ada pegawai baharu atau tarikh/masa/tempat berubah (kecuali program yang sudah tamat), sehingga pengguna memilih sendiri. */
 let MEMEL = null; // { asal: nilai borang semasa dibuka, peg: pegawai asal, tik/mod: pengguna sudah memilih sendiri }
-const nilaiBorangMtg = () => JSON.stringify([$('mJenis').value, $('mAktiviti').value.trim(), $('mTarikh').value, $('mTamat').value || $('mTarikh').value, getTimeRange('m'), $('mLokasi').value.trim()]);
+const nilaiBorangMtg = () => ({ tarikh: $('mTarikh').value + '|' + ($('mTamat').value || $('mTarikh').value), masa: getTimeRange('m'), tempat: $('mLokasi').value.trim(), lain: $('mJenis').value + '|' + $('mAktiviti').value.trim() });
 function setEmelEdit(m) { MEMEL = m ? { asal: nilaiBorangMtg(), peg: new Set(invitedList(m)), tik: false, mod: false } : null; kemasEmel(); }
 function kemasEmel() {
   const e = MEMEL;
   if (!e) { $('mEmailTxt').textContent = 'Hantar e-mel jemputan'; $('mEmailModBox').classList.add('hidden'); return; }
-  const baharu = Array.from(MPEG).filter(n => !e.peg.has(n)).length, lama = MPEG.size - baharu, ubah = nilaiBorangMtg() !== e.asal;
+  const baharu = Array.from(MPEG).filter(n => !e.peg.has(n)).length, lama = MPEG.size - baharu, kini = nilaiBorangMtg();
+  const utama = ['tarikh', 'masa', 'tempat'].filter(k => kini[k] !== e.asal[k]), ubah = utama.length > 0;
   if (!e.tik) $('mEmail').checked = (ubah || baharu > 0) && MPEG.size > 0 && ($('mTamat').value || $('mTarikh').value) >= todayStr();
   const mod = baharu && (e.mod ? $('mEmailMod').value === 'baru' : !ubah) ? 'baru' : 'semua';
   $('mEmailMod').innerHTML = (baharu ? '<option value="baru">Pegawai baharu sahaja (' + baharu + ')</option>' : '') + '<option value="semua">Semua pegawai terlibat (' + MPEG.size + ')</option>';
   $('mEmailMod').value = mod;
   $('mEmailTxt').textContent = 'Hantar e-mel kepada pegawai';
   $('mEmailModBox').classList.toggle('hidden', !$('mEmail').checked);
-  $('mEmailNota').textContent = [baharu ? baharu + ' pegawai baharu menerima jemputan' : '', mod === 'semua' && lama ? lama + ' pegawai sedia ada menerima ' + (ubah ? 'makluman perubahan' : 'jemputan semula') : ''].filter(Boolean).join('; ') + '.';
+  $('mEmailNota').textContent = [baharu ? baharu + ' pegawai baharu menerima jemputan' : '', mod === 'semua' && lama ? lama + ' pegawai sedia ada menerima ' + (ubah ? 'e-mel "RALAT: Perubahan ' + utama.join('/') + '"' : kini.lain !== e.asal.lain ? 'makluman kemas kini' : 'jemputan semula') : ''].filter(Boolean).join('; ') + '.';
 }
 ['input', 'change', 'click'].forEach(ev => $('meetModal').addEventListener(ev, x => {
   if (!MEMEL) return;
