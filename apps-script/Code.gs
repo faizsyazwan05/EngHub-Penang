@@ -100,7 +100,7 @@ function setupBPKJPP() {
   });
 
   make(SHEETS.TUGASAN, ['id', 'namaTask', 'assignee', 'cawangan', 'tarikhMula', 'deadline', 'status', 'keutamaan', 'dicadangOleh', 'sumber', 'dicipta']);
-  make(SHEETS.MESYUARAT, ['id', 'jenis', 'aktiviti', 'tarikh', 'tarikhTamat', 'masa', 'pegawaiTerlibat', 'lokasi', 'cawangan', 'pencipta', 'rsvp', 'minitCurai']);
+  make(SHEETS.MESYUARAT, ['id', 'jenis', 'aktiviti', 'tarikh', 'tarikhTamat', 'masa', 'pegawaiTerlibat', 'lokasi', 'cawangan', 'pencipta', 'rsvp', 'minitCurai', 'surat']);
   make(SHEETS.PLANNER, ['id', 'namaPegawai', 'tarikhMula', 'tarikhTamat', 'masa', 'catatan', 'lokasi', 'dicipta']);
   make(SHEETS.DASHBOARD, ['Cawangan', 'Nama Sub Dashboard', 'Link']);
   make(SHEETS.NOTA, ['nama', 'teks', 'dikemaskini']);
@@ -341,7 +341,8 @@ function _mapMeeting_(m) {
     pegawaiTerlibat: m.pegawaiterlibat || m.pegawai || '', lokasi: m.lokasi || '',
     pencipta: m.pencipta || '', cawangan: _normCaw_(m.cawangan || m.unit || 'Semua Cawangan'),
     rsvp: (function () { const o = _json_(m.rsvp, {}); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; })(),
-    minit: (function () { const a = _json_(m.minitcurai, []); return Array.isArray(a) ? a : []; })()
+    minit: (function () { const a = _json_(m.minitcurai, []); return Array.isArray(a) ? a : []; })(),
+    surat: _suratProgram_(m)
   };
 }
 function _mapPlanner_(p) {
@@ -636,7 +637,7 @@ function updateTaskStatus(id, status, user, role) {
 /* ------------------------------------------------------------------ */
 /* PROGRAM (Mesyuarat, Kursus, Lawatan, Bengkel, Audit, Lain-lain)     */
 /* ------------------------------------------------------------------ */
-function sendMeetingEmails(jenis, aktiviti, tarikh, tarikhTamat, masa, lokasi, pegawaiTerlibat, pencipta) {
+function sendMeetingEmails(jenis, aktiviti, tarikh, tarikhTamat, masa, lokasi, pegawaiTerlibat, pencipta, adaSurat) {
   try {
     const pList = _table_(_sheet_(SHEETS.PEGAWAI)).rows.map(_mapPegawai_);
     let emails = pegawaiTerlibat === 'Semua Pegawai' ? pList.map(p => p.email) : pList.filter(p => String(pegawaiTerlibat || '').split(',').map(s => s.trim()).indexOf(p.nama) > -1).map(p => p.email);
@@ -647,7 +648,7 @@ function sendMeetingEmails(jenis, aktiviti, tarikh, tarikhTamat, masa, lokasi, p
     _mel_({
       bcc: emails.join(','),
       subject: 'Jemputan ' + jn + ' ' + APP_NAME + ': ' + aktiviti,
-      body: 'Salam Sejahtera,\n\nAnda dijemput ke program berikut:\n\nJenis: ' + jn + '\nAktiviti: ' + aktiviti + '\nTarikh: ' + tTxt + '\nMasa: ' + (masa || '-') + '\nLokasi: ' + (lokasi || '-') + '\nOleh: ' + pencipta + '\n\nSila log masuk ke ' + APP_NAME + ' untuk membuat RSVP.\n\nTerima kasih.'
+      body: 'Salam Sejahtera,\n\nAnda dijemput ke program berikut:\n\nJenis: ' + jn + '\nAktiviti: ' + aktiviti + '\nTarikh: ' + tTxt + '\nMasa: ' + (masa || '-') + '\nLokasi: ' + (lokasi || '-') + '\nOleh: ' + pencipta + '\n\nSila log masuk ke ' + APP_NAME + ' untuk membuat RSVP' + (adaSurat ? ' dan memuat turun surat berkaitan' : '') + '.\n\nTerima kasih.'
     }, pencipta);
   } catch (e) { console.error('Emel program gagal: ' + e.message); }
 }
@@ -661,7 +662,7 @@ function addNewMeeting(d) {
     _appendObj_(sh, { id: _newId_('MTG'), jenis: jenis, aktiviti: d.aktiviti, tarikh: d.tarikh, tarikhtamat: d.tarikhTamat || d.tarikh, masa: d.masa || '', pegawaiterlibat: d.pegawaiTerlibat || '', lokasi: d.lokasi || '', cawangan: _normCaw_(d.cawangan || 'Semua Cawangan'), pencipta: d.pencipta || '', rsvp: '{}', minitcurai: '[]' });
     const row = sh.getLastRow();
     _notify_(_invitedNames_(d.pegawaiTerlibat), 'mtg_baru', jenis + ' baharu', d.aktiviti + ' · ' + _fmtDate_(d.tarikh) + (d.masa ? ' · ' + d.masa : ''), 'tab4', '', d.pencipta);
-    if (d.sendEmail !== false) sendMeetingEmails(jenis, d.aktiviti, d.tarikh, d.tarikhTamat || d.tarikh, d.masa, d.lokasi, d.pegawaiTerlibat, d.pencipta);
+    if (d.sendEmail !== false) sendMeetingEmails(jenis, d.aktiviti, d.tarikh, d.tarikhTamat || d.tarikh, d.masa, d.lokasi, d.pegawaiTerlibat, d.pencipta, !!d.adaSurat);
     return { success: true, meeting: _mapMeeting_(_rowObj_(sh, row)), message: d.sendEmail !== false ? 'Program ditambah & e-mel dihantar.' : 'Program ditambah.' };
   });
 }
@@ -688,8 +689,58 @@ function deleteMeeting(id, user, role) {
     if ((cur.pencipta || '') !== user && !_isAdmin_(role)) return { success: false, message: 'Hanya pencipta/admin boleh memadam.' };
     _notify_(_invitedNames_(cur.pegawaiterlibat), 'mtg_batal', 'Program dibatalkan', (cur.aktiviti || '') + ' telah dipadam oleh ' + user, 'tab4', '', user);
     sh.deleteRow(row);
+    _suratProgram_(cur).forEach(f => _buangFail_(f.id));
     return { success: true };
   });
+}
+// Surat berkaitan program (surat jemputan, atur cara dll.): fail dalam folder Drive "Surat Program", senarai [{id, nama}] dalam lajur 'surat'.
+const HAD_SURAT_PROGRAM = 5;
+function _suratProgram_(r) { const a = _json_(r.surat, []); return Array.isArray(a) ? a.filter(f => f && f.id).map(f => ({ id: String(f.id), nama: String(f.nama || 'Surat') })) : []; }
+function _buangFail_(id) { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) { console.error('Fail tidak dapat dibuang: ' + e.message); } }
+// Semak program dan kebenaran. urus = tambah/buang surat (pencipta atau admin); selain itu = muat turun (pegawai terlibat, KC dan KJ juga).
+function _aksesSuratProgram_(token, id, urus) {
+  const s = _sesi_(token); if (!s) return { success: false, message: 'Sesi tamat. Sila log masuk semula.' };
+  const sh = _sheet_(SHEETS.MESYUARAT), row = sh ? _findRow_(sh, id) : -1;
+  if (row < 0) return { success: false, message: 'Program tidak dijumpai.' };
+  const r = _rowObj_(sh, row), me = _validNama_(s.f.nama || s.f.name);
+  const boleh = _isAdmin_(s.f.peranan) || r.pencipta === me || (!urus && (_invitedNames_(_mapMeeting_(r).pegawaiTerlibat).indexOf(me) > -1 || _penyemakList_().some(p => p.nama === me)));
+  if (!boleh) return { success: false, message: urus ? 'Hanya pencipta/admin boleh mengurus surat program ini.' : 'Surat ini hanya untuk pegawai yang terlibat dalam program.' };
+  return { success: true, sh: sh, row: row, r: r, surat: _suratProgram_(r) };
+}
+function tambahSuratProgram(token, id, fail) {
+  const a = _aksesSuratProgram_(token, id, true); if (!a.success) return a;
+  const nama = String((fail && fail.nama) || '').trim().slice(-150);
+  if (!fail || !fail.data) return { success: false, message: 'Fail kosong.' };
+  if (!/\.(pdf|docx?|xlsx?|pptx?|jpe?g|png|gif|webp|heic|heif)$/i.test(nama)) return { success: false, message: 'Jenis fail tidak disokong. Gunakan PDF, gambar, Word, Excel atau PowerPoint.' };
+  let failId = '';
+  // Muat naik ke Drive dibuat di luar kunci supaya pengguna lain tidak menunggu.
+  try { failId = _simpanFail_(fail, 'Surat Program', _nd_(a.r.tarikh) + ' - ' + nama); } catch (e) { return { success: false, message: 'Ralat: ' + e.message }; }
+  const res = _withLock_(() => {
+    const b = _aksesSuratProgram_(token, id, true); if (!b.success) return b;
+    if (b.surat.length >= HAD_SURAT_PROGRAM) return { success: false, message: 'Maksimum ' + HAD_SURAT_PROGRAM + ' surat bagi setiap program.' };
+    _ensureHeaders_(b.sh, ['surat']);
+    _writeFields_(b.sh, b.row, { surat: JSON.stringify(b.surat.concat([{ id: failId, nama: nama }])) });
+    return { success: true, meeting: _mapMeeting_(_rowObj_(b.sh, b.row)) };
+  });
+  if (!res.success) _buangFail_(failId);
+  return res;
+}
+function buangSuratProgram(token, id, failId) {
+  return _withLock_(() => {
+    const a = _aksesSuratProgram_(token, id, true); if (!a.success) return a;
+    if (a.surat.some(f => f.id === failId)) {
+      _writeFields_(a.sh, a.row, { surat: JSON.stringify(a.surat.filter(f => f.id !== failId)) });
+      _buangFail_(failId);
+    }
+    return { success: true, meeting: _mapMeeting_(_rowObj_(a.sh, a.row)) };
+  });
+}
+// Dihantar melalui EngHub supaya pegawai tidak memerlukan akses ke folder Drive.
+function muatSuratProgram(token, id, failId) {
+  const a = _aksesSuratProgram_(token, id, false); if (!a.success) return a;
+  const f = a.surat.find(x => x.id === failId); if (!f) return { success: false, message: 'Surat tidak dijumpai.' };
+  let b; try { b = DriveApp.getFileById(f.id).getBlob(); } catch (e) { return { success: false, message: 'Fail surat tidak dapat dibuka. Mungkin telah dipadam dari Drive.' }; }
+  return { success: true, nama: f.nama, mime: b.getContentType(), data: Utilities.base64Encode(b.getBytes()) };
 }
 function updateRSVP(id, nama, status) {
   return _withLock_(() => {
