@@ -987,8 +987,11 @@ select:focus,input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
       <div class="field hidden" id="smOlehLainBox"><label>Nyatakan</label><input type="text" id="smOlehLain" maxlength="120" placeholder="cth. Timbalan Pengarah (Pengurusan)"></div></div>
     <div class="field"><label>Arahan</label><textarea id="smArahan" rows="2" placeholder="cth. CKF ambil tindakan dan maklumkan status sebelum 15/1"></textarea></div>
     <div class="field"><label>Cawangan untuk tindakan</label><div class="ckgrid" id="smCaw"></div></div>
+    <div class="field"><label>Pegawai untuk tindakan (pilihan) <span class="muted" id="smPegCount" style="font-weight:600"></span></label>
+      <div class="chips" id="smPegCaw" style="margin-bottom:6px;flex-wrap:wrap"></div>
+      <div style="display:flex;gap:6px;margin-bottom:6px"><input type="search" id="smPegCari" placeholder="Cari nama pegawai..." oninput="renderSmPeg()" style="flex:1;min-width:0;padding:8px 12px;border:1px solid var(--border);border-radius:10px;font:inherit;font-size:13px;background:var(--surface);color:var(--txt)"><button type="button" class="btn btn-sm" onclick="smPegPilih(true)">Pilih semua</button><button type="button" class="btn btn-sm" onclick="smPegPilih(false)">Kosongkan</button></div>
+      <div class="cklist" id="smPeg"></div></div>
     <div class="row">
-      <div class="field"><label>Pegawai untuk tindakan (pilihan)</label><select id="smPeg" multiple size="4"></select></div>
       <div class="field"><label>Tarikh Akhir Tindakan</label><input type="date" id="smAkhir"></div>
     </div>
     <label class="ck" style="border:none;padding:2px 0 8px"><input type="checkbox" id="smEmel" checked>Hantar e-mel kepada ketua cawangan / pegawai yang diagihkan</label>
@@ -3251,6 +3254,24 @@ function isiOleh(nilai) {
   $('smOlehLain').value = lain ? nilai : '';
   $('smOlehLainBox').classList.toggle('hidden', !lain);
 }
+// Pilih pegawai untuk tindakan: pilihan disimpan dalam SMPEG supaya kekal apabila carian atau penapis cawangan ditukar.
+let SMPEG = new Set(), SMPEG_CAW = 'Semua';
+// Nama yang dipilih tetapi tiada lagi dalam senarai pegawai tetap dipaparkan supaya tidak hilang semasa simpan.
+function smPegSenarai() { const a = DATA.pegawai || []; return a.concat(Array.from(SMPEG).filter(n => !a.some(p => p.nama === n)).map(n => ({ nama: n, cawangan: '', jawatan: '' }))); }
+function smPegPapar() {
+  const q = $('smPegCari').value.toLowerCase().trim();
+  return smPegSenarai().filter(p => (SMPEG_CAW === 'Semua' || (SMPEG_CAW === 'Dipilih' ? SMPEG.has(p.nama) : normCaw(p.cawangan) === SMPEG_CAW)) && (!q || p.nama.toLowerCase().indexOf(q) > -1 || (p.jawatan || '').toLowerCase().indexOf(q) > -1));
+}
+function renderSmPeg() {
+  const all = smPegSenarai(), L = smPegPapar(), dalam = c => all.filter(p => normCaw(p.cawangan) === c), pos = $('smPeg').scrollTop;
+  const chip = (k, label, n) => '<button type="button" class="fc ' + (SMPEG_CAW === k ? 'on' : '') + '" data-c="' + esc(k) + '" onclick="SMPEG_CAW=this.dataset.c;renderSmPeg()">' + esc(label) + '<b>' + n + '</b></button>';
+  const kira = l => l.filter(p => SMPEG.has(p.nama)).length + '/' + l.length;
+  $('smPegCaw').innerHTML = chip('Semua', 'Semua', kira(all)) + CAWANGAN.filter(c => dalam(c.nama).length).map(c => chip(c.nama, c.kod, kira(dalam(c.nama)))).join('') + (SMPEG.size || SMPEG_CAW === 'Dipilih' ? chip('Dipilih', 'Dipilih', SMPEG.size) : '');
+  $('smPeg').innerHTML = L.map(p => '<label class="ck"><input type="checkbox" value="' + esc(p.nama) + '"' + (SMPEG.has(p.nama) ? ' checked' : '') + ' onchange="smPegTogol(this)"><span style="flex:1">' + esc(p.nama) + '</span>' + (p.cawangan ? cawBadge(p.cawangan) : '') + '</label>').join('') || '<div class="empty" style="padding:14px">Tiada pegawai sepadan.</div>';
+  $('smPeg').scrollTop = pos; $('smPegCount').textContent = SMPEG.size ? '(' + SMPEG.size + ' dipilih)' : '';
+}
+function smPegTogol(el) { if (el.checked) SMPEG.add(el.value); else SMPEG.delete(el.value); renderSmPeg(); }
+function smPegPilih(ya) { smPegPapar().forEach(p => ya ? SMPEG.add(p.nama) : SMPEG.delete(p.nama)); renderSmPeg(); }
 function openMasuk(id) {
   bacaNotifRef(id);
   if (id && SURAT) { const x = SURAT.masuk.find(m => m.id === id); if (x) tandaSuratDilihat(id, x.status); }
@@ -3263,7 +3284,7 @@ function openMasuk(id) {
     $('smDari').value = m ? m.daripada : ''; $('smPerkara').value = m ? m.perkara : ''; $('smArahan').value = m ? m.arahanKJ : ''; isiOleh(m ? m.arahanOleh : 'Ketua Jurutera'); $('smAkhir').value = m ? m.tarikhAkhir : '';
     $('smFail').value = ''; $('smFailLink').classList.toggle('hidden', !(m && m.failUrl)); if (m && m.failUrl) { $('smFailLink').href = m.failUrl; $('smFailLink').textContent = 'Lihat salinan sedia ada'; }
     $('smCaw').innerHTML = CAWANGAN.map(c => '<label class="' + cawCls(c.nama) + '"><input type="checkbox" value="' + esc(c.nama) + '"' + (m && m.cawangan.indexOf(c.nama) > -1 ? ' checked' : '') + '>' + esc(c.kod) + '</label>').join('');
-    $('smPeg').innerHTML = DATA.pegawai.map(p => '<option value="' + esc(p.nama) + '"' + (m && m.pegawai.indexOf(p.nama) > -1 ? ' selected' : '') + '>' + esc(p.nama) + ' (' + esc(cawKod(p.cawangan)) + ')</option>').join('');
+    SMPEG = new Set(m ? m.pegawai : []); SMPEG_CAW = 'Semua'; $('smPegCari').value = ''; renderSmPeg(); $('smPeg').scrollTop = 0;
   }
   let v = '';
   if (m) {
@@ -3288,7 +3309,7 @@ function openMasuk(id) {
 }
 function submitMasuk() {
   const d = { id: $('smId').value, noRujukan: $('smRuj').value.trim(), tarikhSurat: $('smTSurat').value, tarikhTerima: $('smTTerima').value, daripada: $('smDari').value.trim(), perkara: $('smPerkara').value.trim(),
-    arahanKJ: $('smArahan').value.trim(), arahanOleh: $('smOleh').value === 'Lain-lain' ? ($('smOlehLain').value.trim() || 'Lain-lain') : $('smOleh').value, cawangan: Array.from(document.querySelectorAll('#smCaw input:checked')).map(i => i.value), pegawai: Array.from($('smPeg').selectedOptions).map(o => o.value), tarikhAkhir: $('smAkhir').value, emel: $('smEmel').checked };
+    arahanKJ: $('smArahan').value.trim(), arahanOleh: $('smOleh').value === 'Lain-lain' ? ($('smOlehLain').value.trim() || 'Lain-lain') : $('smOleh').value, cawangan: Array.from(document.querySelectorAll('#smCaw input:checked')).map(i => i.value), pegawai: smPegSenarai().map(p => p.nama).filter(n => SMPEG.has(n)), tarikhAkhir: $('smAkhir').value, emel: $('smEmel').checked };
   if (!d.daripada || !d.perkara) return alert('Isi pengirim dan perkara.');
   bacaFail($('smFail')).then(f => gs('saveSuratMasuk', [tok(), d, f], () => { closeModal('masukModal'); showToast('Surat masuk disimpan'); loadSurat(true); }, $('btnSaveSm'))).catch(() => {});
 }
